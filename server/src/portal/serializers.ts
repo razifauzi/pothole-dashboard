@@ -1,5 +1,5 @@
-import type { Pothole, Prisma, User as DbUser } from "@prisma/client";
-import type { PotholeSummary, User } from "@pothole/shared";
+import type { Note as DbNote, Pothole, Prisma, Report as DbReport, User as DbUser } from "@prisma/client";
+import type { AiAnalysis, Note, PotholeSummary, Report, User } from "@pothole/shared";
 
 export const iso = (d: Date): string => d.toISOString();
 export const isoOrNull = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -62,5 +62,49 @@ export function toPotholeSummary(p: PotholeForSummary): PotholeSummary {
     verifiedAt: isoOrNull(p.verifiedAt),
     assignedAt: isoOrNull(p.assignedAt),
     fixedAt: isoOrNull(p.fixedAt),
+  };
+}
+
+export type ReportWithDevice = DbReport & { device: { name: string } };
+export type NoteWithAuthor = DbNote & { author: { name: string } };
+
+export function toReport(r: ReportWithDevice, ai: AiAnalysis | null): Report {
+  return {
+    id: r.id,
+    clientReportId: r.clientReportId,
+    deviceId: r.deviceId,
+    deviceName: r.device.name,
+    capturedAt: iso(r.capturedAt),
+    receivedAt: iso(r.receivedAt),
+    lat: r.lat,
+    lng: r.lng,
+    gpsAccuracyM: r.gpsAccuracyM,
+    headingDeg: r.headingDeg,
+    speedKmh: r.speedKmh,
+    lowConfidenceLocation: r.lowConfidenceLocation,
+    trigger: r.trigger,
+    peakG: r.peakG,
+    severityScore: r.severityScore,
+    severityLevel: r.severityLevel,
+    lengthCm: r.lengthCm,
+    widthCm: r.widthCm,
+    depthCm: r.depthCm,
+    areaCm2: r.areaCm2,
+    measurementMethod: r.measurementMethod,
+    measurementConfidence: r.measurementConfidence,
+    photoUrl: photoUrl(r.id),
+    thumbUrl: thumbUrl(r.id),
+    ai,
+  };
+}
+
+export function toNote(n: NoteWithAuthor): Note {
+  return {
+    id: n.id,
+    authorId: n.authorId,
+    authorName: n.author.name,
+    text: n.text,
+    photoUrl: n.photoPath ? photoUrl(n.id) : null,
+    createdAt: iso(n.createdAt),
   };
 }

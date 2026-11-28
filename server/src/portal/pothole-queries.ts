@@ -1,8 +1,9 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { PotholeListQuery, PotholeListResponse } from "@pothole/shared";
+import type { AuditEvent, PotholeDetail, PotholeListQuery, PotholeListResponse } from "@pothole/shared";
 import { notFound } from "../lib/errors";
 import type { Actor } from "./actor";
-import { summaryInclude, toPotholeSummary } from "./serializers";
+import { loadAiAnalyses } from "./ai-lookup";
+import { iso, summaryInclude, toNote, toPotholeSummary, toReport, type ReportWithDevice } from "./serializers";
 
 const DAY_MS = 86_400_000;
 
@@ -63,4 +64,63 @@ export async function listPotholes(prisma: PrismaClient, actor: Actor, q: Pothol
     }),
   ]);
   return { items: rows.map(toPotholeSummary), total, page: q.page, pageSize: q.pageSize };
+}
+
+const hasMeasurement = (r: ReportWithDevice) => r.lengthCm != null || r.widthCm != null || r.depthCm != null;
+
+/**
+ * The report whose measurements the pothole adopted: grouping (Plan 1) stores the adopting report's
+ * confidence (missing confidence counts as 0) and only replaces it with a strictly higher one,
+ * so it is the oldest measured report with exactly that score.
+ */
+function measurementSource(reportsNewestFirst: ReportWithDevice[], confidence: number | null) {
+  if (confidence === null) return undefined;
+  return [...reportsNewestFirst].reverse().find((r) => hasMeasurement(r) && (r.measurementConfidence ?? 0) === confidence);
+}
+
+export async function getPotholeDetail(prisma: PrismaClient, actor: Actor, id: string): Promise<PotholeDetail> {
+  const p = await prisma.pothole.findFirst({
+    where: { id, ...visibleTo(actor) },
+    include: {
+      ...summaryInclude,
+      reports: { where: { suppressed: false }, orderBy: { capturedAt: "desc" }, include: { device: { select: { name: true } } } },
+      notes: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
+    },
+  });
+  if (!p) throw notFound("Pothole");
+  const ai = await loadAiAnalyses(prisma, p.reports.map((r) => r.id));
+  const source = measurementSource(p.reports, p.measurementConfidence);
+  return {
+    ...toPotholeSummary(p),
+    measurementMethod: source?.measurementMethod ?? null,
+    measurementConfidence: source?.measurementConfidence ?? null,
+    reports: p.reports.map((r) => toReport(r, ai.get(r.id) ?? null)),
+    notes: p.notes.map(toNote),
+  };
+}
+
+export async function listAudit(prisma: PrismaClient, actor: Actor, potholeId: string): Promise<AuditEvent[]> {
+  await findVisiblePothole(prisma, actor, potholeId);
+  const events = await prisma.auditEvent.findMany({
+    where: { potholeId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  const actorIds = (type: "USER" | "DEVICE") => [
+    ...new Set(events.flatMap((e) => (e.actorType === type && e.actorId ? [e.actorId] : []))),
+  ];
+  const [users, devices] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: actorIds("USER") } }, select: { id: true, name: true } }),
+    prisma.device.findMany({ where: { id: { in: actorIds("DEVICE") } }, select: { id: true, name: true } }),
+  ]);
+  const names = new Map([...users, ...devices].map((x) => [x.id, x.name]));
+  return events.map((e) => ({
+    id: e.id,
+    actorType: e.actorType,
+    actorId: e.actorId,
+    actorName: e.actorId ? (names.get(e.actorId) ?? null) : null,
+    action: e.action,
+    oldValue: e.oldValue ?? null,
+    newValue: e.newValue ?? null,
+    createdAt: iso(e.createdAt),
+  }));
 }
