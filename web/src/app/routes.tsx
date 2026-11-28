@@ -3,9 +3,12 @@ import { HomeRedirect, RequireAuth, RequireRole } from "@/auth/guards";
 import { LoginPage } from "@/auth/login-page";
 import { AppShell } from "./app-shell";
 import { NotFoundPage } from "./not-found-page";
+import { PotholesPage } from "@/features/potholes/potholes-page";
 
 /** ADMIN screens (Plan 5b appends here), rendered inside the shell. Paths are relative, e.g. "dashboard". */
-export const adminRoutes: RouteObject[] = [];
+export const adminRoutes: RouteObject[] = [
+  { path: "potholes", Component: PotholesPage },
+];
 
 /** CREW screens (Plan 5b appends here). */
 export const crewRoutes: RouteObject[] = [];
