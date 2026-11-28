@@ -47,6 +47,29 @@ describe("POST /api/v1/device/heartbeat", () => {
     expect(res.status).toBe(400);
     expect(res.body.error.fields.batteryPct).toBeDefined();
   });
+
+  it("rejects an oversized JSON body with 413", async () => {
+    const { app } = await makeApp();
+    const { key } = await createTestDevice();
+    const res = await request(app)
+      .post("/api/v1/device/heartbeat")
+      .set("X-Device-Key", key)
+      .send({ firmwareVersion: "x".repeat(11 * 1024) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("rejects malformed JSON with 400", async () => {
+    const { app } = await makeApp();
+    const { key } = await createTestDevice();
+    const res = await request(app)
+      .post("/api/v1/device/heartbeat")
+      .set("X-Device-Key", key)
+      .set("Content-Type", "application/json")
+      .send('{"batteryPct":');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+  });
 });
 
 describe("device rate limiting", () => {
@@ -59,5 +82,17 @@ describe("device rate limiting", () => {
     const third = await send();
     expect(third.status).toBe(429);
     expect(third.body.error.code).toBe("RATE_LIMITED");
+    expect(third.headers["retry-after"]).toBeDefined();
+  });
+
+  it("limits each device independently", async () => {
+    const { app } = await makeApp({ deviceRateLimitPerMin: 2 });
+    const a = await createTestDevice({ name: "Car A" });
+    const b = await createTestDevice({ name: "Car B" });
+    const send = (key: string) => request(app).post("/api/v1/device/heartbeat").set("X-Device-Key", key).send({});
+    await send(a.key);
+    await send(a.key);
+    expect((await send(a.key)).status).toBe(429);
+    expect((await send(b.key)).status).toBe(204);
   });
 });

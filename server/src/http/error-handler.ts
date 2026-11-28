@@ -3,7 +3,11 @@ import multer from "multer";
 import { AppError } from "../lib/errors";
 import { logger } from "../lib/logger";
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
   if (err instanceof AppError) {
     res.status(err.status).json({ error: { code: err.code, message: err.message, fields: err.fields } });
     return;
@@ -18,6 +22,15 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err?.type === "entity.parse.failed") {
     res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Malformed JSON body" } });
+    return;
+  }
+  // Other body-parser client errors (e.g. entity.too.large, unsupported charset): must be 4xx, devices retry 5xx.
+  if (err?.expose && err.status >= 400 && err.status < 500) {
+    if (err.status === 413) {
+      res.status(413).json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body too large" } });
+      return;
+    }
+    res.status(err.status).json({ error: { code: "VALIDATION_ERROR", message: err.message } });
     return;
   }
   logger.error({ err }, "unhandled error");
