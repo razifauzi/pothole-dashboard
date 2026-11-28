@@ -1,0 +1,57 @@
+# Production stack for Dokploy (Compose service). See docs/deploy/dokploy.md.
+# - Database: external Dokploy Postgres by default; set COMPOSE_PROFILES=bundled to run pothole-db here.
+# - No host ports: Dokploy's Traefik routes the domain to app:3000.
+# - All variables from Dokploy's Environment tab (written to .env) reach the app via env_file.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fixed by the image/volume layout; these override anything in .env.
+      PHOTO_DIR: /data/photos
+      WEB_DIST_DIR: /app/web/dist
+    volumes:
+      - photos:/data/photos
+    # Healthcheck (GET /api/health) comes from the Dockerfile HEALTHCHECK.
+    depends_on:
+      pothole-db:
+        condition: service_healthy
+        required: false
+    networks:
+      - default
+      - dokploy-network
+
+  pothole-db:
+    image: postgis/postgis:18-3.6
+    profiles: [bundled]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pothole
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: pothole
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker: mount the parent.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # -h forces TCP so the check fails during initdb (its temp server listens on the socket only).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pothole -d pothole"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - default
+
+volumes:
+  photos:
+  pgdata:
+
+networks:
+  dokploy-network:
+    external: true
