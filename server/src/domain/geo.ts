@@ -21,7 +21,9 @@ function cellIndex(lat: number, lng: number, cellM: number): [number, number] {
 
 /**
  * The 3x3 block of grid cells around a point, sorted lexicographically.
- * Two points closer than cellM always share at least one cell, so locking
+ * Two points whose cell indices differ by at most 2 on each axis have overlapping
+ * neighbourhoods (at least one shared cell). With 20 m cells that covers points up to
+ * ~40 m apart at low/mid latitudes, well beyond the 10 m grouping radius, so locking
  * every cell (in this sorted order) serialises nearby writers without deadlock.
  */
 export function neighbourhoodCells(lat: number, lng: number, cellM: number): [number, number][] {
