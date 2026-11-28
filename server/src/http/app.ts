@@ -9,11 +9,13 @@ export interface AppDeps {
   prisma: PrismaClient;
   photoDir: string;
   deviceRateLimitPerMin: number;
+  /** Express "trust proxy" setting; defaults to 1 hop (Traefik). */
+  trustProxy?: boolean | number | string;
 }
 
 export function createApp(deps: AppDeps) {
   const app = express();
-  app.set("trust proxy", 1);
+  app.set("trust proxy", deps.trustProxy ?? 1);
   app.use(helmet());
 
   app.use("/api", healthRouter(deps));

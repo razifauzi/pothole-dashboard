@@ -1,11 +1,23 @@
 import { z } from "zod";
 
+/** Express "trust proxy" value: hop count, boolean, or comma-separated IPs/subnets. */
+const TrustProxy = z
+  .string()
+  .default("1")
+  .transform((v): boolean | number | string => {
+    if (v === "true") return true;
+    if (v === "false") return false;
+    if (/^\d+$/.test(v)) return Number(v);
+    return v;
+  });
+
 const Env = z.object({
   DATABASE_URL: z.string().min(1),
   PORT: z.coerce.number().int().default(3000),
   PHOTO_DIR: z.string().default("./data/photos"),
   LOG_LEVEL: z.string().default("info"),
   DEVICE_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(60),
+  TRUST_PROXY: TrustProxy,
 });
 
 export type Env = z.infer<typeof Env>;
