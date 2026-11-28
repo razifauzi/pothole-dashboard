@@ -10,9 +10,9 @@ function sleep(ms: number): Promise<void> {
   return new Promise(r => setTimeout(r, ms));
 }
 
-function printOutcome(out: ReportOutcome): void {
+function printOutcome(out: ReportOutcome, deviceLabel: string): void {
   const tag = out.httpStatus === 201 ? 'NEW  ' : out.httpStatus === 200 ? 'DUP  ' : 'ERROR';
-  console.log(`[${out.deviceKey}] ${tag} ${out.clientReportId} → HTTP ${out.httpStatus}${out.error ? ` (${out.error})` : ''}`);
+  console.log(`[${deviceLabel}] ${tag} ${out.clientReportId} → HTTP ${out.httpStatus}${out.error ? ` (${out.error})` : ''}`);
 }
 
 function printSummary(s: SimSummary): void {
@@ -24,6 +24,11 @@ function printSummary(s: SimSummary): void {
 }
 
 export async function runSimulation(config: SimConfig): Promise<SimSummary> {
+  // Build a label map so device keys never appear in log output.
+  const keyLabel = new Map<string, string>(
+    config.keys.map((k, i) => [k, `device ${i + 1}`]),
+  );
+
   const rng = config.seed != null ? mulberry32(config.seed) : Math.random;
 
   // 1. Seed pothole locations
@@ -76,8 +81,10 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
 
   // 6. Send one heartbeat per device key so the devices are not dead code in the server logs
   for (const key of config.keys) {
+    const label = keyLabel.get(key) ?? 'device ?';
     const hbPayload = buildHeartbeatPayload({ firmwareVersion: '1.0.0-sim', batteryPct: 100 });
-    await sendHeartbeat(config.url, key, hbPayload as Record<string, unknown>);
+    const hbStatus = await sendHeartbeat(config.url, key, hbPayload as Record<string, unknown>);
+    console.log(`[${label}] heartbeat → HTTP ${hbStatus}`);
   }
 
   // 7. Send all passes
@@ -87,7 +94,7 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
     const photo = photoMap[pass.photoType];
     const outcome = await sendReport(config.url, pass.deviceKey, data as Record<string, unknown>, photo);
     outcomes.push(outcome);
-    printOutcome(outcome);
+    printOutcome(outcome, keyLabel.get(outcome.deviceKey) ?? 'device ?');
     // Burst passes are sent quickly (no interval delay); live passes respect intervalMs.
     if (!burstIds.has(pass.clientReportId)) {
       await sleep(config.intervalMs);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { runSimulation } from '../src/runner';
@@ -147,6 +147,46 @@ describe('runSimulation', () => {
     for (let i = 1; i < receivedTimestamps.length; i++) {
       expect(receivedTimestamps[i]).toBeGreaterThanOrEqual(receivedTimestamps[i - 1]);
     }
+  });
+
+  it('never logs any device key string in console output', async () => {
+    const KEYS = ['secret-key-alpha', 'secret-key-beta'];
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      logged.push(args.map(String).join(' '));
+    });
+    vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+      logged.push(args.map(String).join(' '));
+    });
+
+    const stub = await makeStub((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        const isReport = req.url === '/api/v1/device/reports';
+        const status = isReport ? 201 : 204;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(isReport ? JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }) : '{}');
+      });
+    });
+
+    try {
+      await runSimulation({ ...BASE_CONFIG, keys: KEYS, url: stub.baseUrl });
+    } finally {
+      stub.close();
+      spy.mockRestore();
+    }
+
+    // Must have logged something (sanity check)
+    expect(logged.length).toBeGreaterThan(0);
+    // No log line may contain any device key
+    for (const key of KEYS) {
+      for (const line of logged) {
+        expect(line).not.toContain(key);
+      }
+    }
+    // Log lines should identify devices by label
+    const hasDeviceLabel = logged.some(l => l.includes('device 1') || l.includes('device 2'));
+    expect(hasDeviceLabel).toBe(true);
   });
 
   it('is deterministic: same seed produces same lat/lng sequence', async () => {

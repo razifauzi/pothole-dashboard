@@ -53,6 +53,13 @@ function seedFalseSites(
     const baseSeverityG = 0.3 + prng() * 0.7; // [0.3, 1.0] — mild, speed bumps / manholes
     sites.push({ lat, lng, roadHeadingDeg, baseSeverityG });
   }
+  if (sites.length < count) {
+    console.warn(
+      `seedFalseSites: could only place ${sites.length} of ${count} requested false-trigger sites ` +
+      `(radiusM=${radiusM}, minDistM=${minDistM}, potholes=${potholes.length}). ` +
+      `False-trigger rate will be lower than requested.`,
+    );
+  }
   return sites;
 }
 
