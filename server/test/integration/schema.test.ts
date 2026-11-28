@@ -25,6 +25,32 @@ describe("database schema", () => {
     await expect(prisma.report.create({ data })).rejects.toMatchObject({ code: "P2002" });
   });
 
+  it("allows one AI analysis per report and cascades on report delete", async () => {
+    const device = await prisma.device.create({ data: { name: "d", apiKeyHash: "h2" } });
+    const report = await prisma.report.create({
+      data: {
+        clientReportId: "r1",
+        deviceId: device.id,
+        capturedAt: new Date(),
+        lat: 3.1,
+        lng: 101.6,
+        trigger: "ACCEL_SPIKE",
+        severityScore: 1,
+        severityLevel: "LOW",
+        photoPath: "a.jpg",
+        thumbPath: "a_thumb.jpg",
+      },
+    });
+    const a = await prisma.aiAnalysis.create({ data: { reportId: report.id, provider: "openai", model: "gpt-5.4-nano" } });
+    expect(a).toMatchObject({ status: "PENDING", attempts: 0, isPothole: null, analyzedAt: null });
+    await expect(
+      prisma.aiAnalysis.create({ data: { reportId: report.id, provider: "openai", model: "gpt-5.4-nano" } }),
+    ).rejects.toMatchObject({ code: "P2002" });
+
+    await prisma.report.delete({ where: { id: report.id } });
+    expect(await prisma.aiAnalysis.count()).toBe(0);
+  });
+
   it("stores notes and deletes them with their pothole", async () => {
     const user = await prisma.user.create({
       data: { name: "A", email: "a@test.my", passwordHash: "x", role: "ADMIN" },

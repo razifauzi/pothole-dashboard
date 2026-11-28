@@ -78,6 +78,29 @@ enum AuditAction {
   REOPENED
 }
 
+enum AiStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+enum DamageType {
+  POTHOLE
+  CRACK
+  DEPRESSION
+  PATCH_FAILURE
+  SPEED_BUMP
+  MANHOLE
+  OTHER
+  NONE
+}
+
+enum PhotoQuality {
+  GOOD
+  POOR
+  UNUSABLE
+}
+
 model User {
   id                 String       @id @default(uuid())
   name               String
@@ -95,23 +118,23 @@ model User {
 }
 
 model Zone {
-  id        String                               @id @default(uuid())
+  id        String                                @id @default(uuid())
   name      String
   boundary  Unsupported("geometry(Polygon,4326)")
   users     User[]
   potholes  Pothole[]
-  createdAt DateTime                             @default(now())
-  updatedAt DateTime                             @updatedAt
+  createdAt DateTime                              @default(now())
+  updatedAt DateTime                              @updatedAt
 }
 
 model IgnoreZone {
-  id          String                               @id @default(uuid())
+  id          String                                @id @default(uuid())
   label       String
   area        Unsupported("geometry(Polygon,4326)")
   createdById String?
-  createdBy   User?                                @relation(fields: [createdById], references: [id])
-  createdAt   DateTime                             @default(now())
-  updatedAt   DateTime                             @updatedAt
+  createdBy   User?                                 @relation(fields: [createdById], references: [id])
+  createdAt   DateTime                              @default(now())
+  updatedAt   DateTime                              @updatedAt
 }
 
 model Device {
@@ -195,6 +218,7 @@ model Report {
   photoPath             String
   thumbPath             String
   suppressed            Boolean            @default(false)
+  aiAnalysis            AiAnalysis?
   createdAt             DateTime           @default(now())
 
   @@unique([deviceId, clientReportId])
@@ -228,4 +252,28 @@ model Note {
   updatedAt DateTime @updatedAt
 
   @@index([potholeId, createdAt])
+}
+
+model AiAnalysis {
+  id             String         @id @default(uuid())
+  reportId       String         @unique
+  report         Report         @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  provider       String
+  model          String
+  status         AiStatus       @default(PENDING)
+  attempts       Int            @default(0)
+  nextAttemptAt  DateTime       @default(now())
+  isPothole      Boolean?
+  confidence     Float?
+  damageType     DamageType?
+  visualSeverity SeverityLevel?
+  photoQuality   PhotoQuality?
+  description    String?
+  rawResponse    Json?
+  lastError      String?
+  analyzedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
