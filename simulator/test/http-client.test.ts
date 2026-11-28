@@ -125,6 +125,25 @@ describe('sendReport', () => {
     expect(result.httpStatus).toBe(503);
     expect(result.error).toBeDefined();
   });
+
+  it('retries on network error (fetch throws) with same backoff as 5xx, then reports failure', async () => {
+    // A server that closes the port immediately causes fetch to throw a network error.
+    // Start a stub, record its port, then close it before the request is made so fetch throws.
+    const stub = await makeStub([{ status: 201, body: { reportId: 'r1', potholeId: 'p1', isNewPothole: true } }]);
+    const { baseUrl } = stub;
+    // Close the server so all connection attempts fail
+    stub.close();
+
+    const result = await sendReport(
+      baseUrl, 'k1',
+      { clientReportId: '00000000-0000-4000-8000-000000000006', trigger: 'ACCEL_SPIKE', gps: { lat: 3.0, lng: 101.0 } },
+      FAKE_PHOTO,
+      { retryDelaysMs: ZERO_DELAYS },
+    );
+    // After exhausting retries, must report failure (httpStatus 0 = network error)
+    expect(result.httpStatus).toBe(0);
+    expect(result.error).toBeDefined();
+  });
 });
 
 describe('sendHeartbeat', () => {

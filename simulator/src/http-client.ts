@@ -39,6 +39,11 @@ export async function sendReport(
         body: form,
       });
     } catch (err) {
+      // Network error (fetch threw): retry with the same backoff as 5xx responses.
+      if (attempt < retryDelays.length) {
+        await sleep(retryDelays[attempt]);
+        continue;
+      }
       return { clientReportId, deviceKey, httpStatus: 0, error: String(err) };
     }
 

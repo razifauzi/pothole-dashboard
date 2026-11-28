@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { SimConfig, VehiclePass, ReportOutcome, SimSummary } from './types';
-import { mulberry32, uuidv4FromPrng } from './prng';
+import { mulberry32 } from './prng';
 import { seedPotholes, buildPasses } from './scenario';
-import { buildReportPayload } from './payload';
+import { buildReportPayload, buildHeartbeatPayload } from './payload';
 import { generatePhoto } from './photos';
-import { sendReport } from './http-client';
+import { sendReport, sendHeartbeat } from './http-client';
 
 function sleep(ms: number): Promise<void> {
   return new Promise(r => setTimeout(r, ms));
@@ -30,15 +31,15 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
   const potholes = seedPotholes(config.center, config.radiusM, potholeCount, rng);
 
   // 2. Build base passes
-  let passes = buildPasses(potholes, config.keys, config.totalReports, config.falseRate, rng);
+  let passes = buildPasses(potholes, config.center, config.radiusM, config.keys, config.totalReports, config.falseRate, rng);
 
-  // 3. --offline-burst: generate fresh backdated passes (1–24 h ago) and prepend as burst.
-  // Fresh clientReportIds are used so the server treats them as new queued reports, not duplicates.
+  // 3. --offline-burst: generate fresh backdated passes (1–24 h ago), sorted ascending by
+  //    capturedAt before prepending so the server receives them in chronological order.
   const burstIds = new Set<string>();
   if (config.offlineBurst) {
     const burstCount = Math.max(1, Math.ceil(config.totalReports * 0.2));
     const burstPasses: VehiclePass[] = passes.slice(0, burstCount).map(p => {
-      const id = uuidv4FromPrng(rng);
+      const id = randomUUID(); // fresh ID; seed controls geometry only
       burstIds.add(id);
       return {
         ...p,
@@ -46,6 +47,8 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
         capturedAt: new Date(p.capturedAt.getTime() - (3600 + Math.floor(rng() * 82800)) * 1000),
       };
     });
+    // Sort burst passes ascending by capturedAt so the server receives them in order
+    burstPasses.sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime());
     passes = [...burstPasses, ...passes];
   }
 
@@ -71,7 +74,13 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
     manhole: await generatePhoto('manhole'),
   };
 
-  // 6. Send all passes
+  // 6. Send one heartbeat per device key so the devices are not dead code in the server logs
+  for (const key of config.keys) {
+    const hbPayload = buildHeartbeatPayload({ firmwareVersion: '1.0.0-sim', batteryPct: 100 });
+    await sendHeartbeat(config.url, key, hbPayload as Record<string, unknown>);
+  }
+
+  // 7. Send all passes
   const outcomes: ReportOutcome[] = [];
   for (const pass of passes) {
     const data = buildReportPayload(pass);

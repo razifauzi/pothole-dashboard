@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@pothole/shared": "*",
-    "sharp": "^0.33.0"
+    "sharp": "^0.35.5"
   },
   "devDependencies": {}
 }

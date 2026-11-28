@@ -11,6 +11,15 @@ function parseIntervalMs(input: string): number {
   throw new Error(`Cannot parse interval: "${input}". Use "2s" or "500ms".`);
 }
 
+/** Parse a strict integer: rejects trailing garbage ("5abc") and non-integers ("1.5"). */
+function parseStrictInt(input: string, flag: string): number {
+  if (!/^-?\d+$/.test(input.trim())) {
+    console.error(`Error: ${flag} must be a whole integer (got "${input}").`);
+    process.exit(1);
+  }
+  return parseInt(input.trim(), 10);
+}
+
 function main() {
   const { values } = parseArgs({
     allowPositionals: false,
@@ -43,8 +52,8 @@ function main() {
     process.exit(1);
   }
 
-  const totalReports = parseInt(values.reports ?? '50', 10);
-  if (!Number.isInteger(totalReports) || totalReports < 1) {
+  const totalReports = parseStrictInt(values.reports ?? '50', '--reports');
+  if (totalReports < 1) {
     console.error('Error: --reports must be a positive integer.');
     process.exit(1);
   }
@@ -63,23 +72,38 @@ function main() {
     process.exit(1);
   }
 
-  const seed = values.seed != null ? parseInt(values.seed, 10) : undefined;
-  if (values.seed != null && (seed == null || !Number.isFinite(seed))) {
-    console.error('Error: --seed must be an integer.');
+  let seed: number | undefined;
+  if (values.seed != null) {
+    seed = parseStrictInt(values.seed, '--seed');
+    if (!Number.isFinite(seed)) {
+      console.error('Error: --seed must be an integer.');
+      process.exit(1);
+    }
+  }
+
+  let radiusM: number;
+  try {
+    radiusM = parseRadius(values.radius ?? '2km');
+  } catch (err) {
+    console.error(`Error: --radius: ${(err as Error).message}`);
     process.exit(1);
   }
 
-  // Spec §12 deviation: spec requests openly licensed photos in simulator/photos/ with
-  // ATTRIBUTION.md, but the no-downloads rule requires synthetic JPEGs instead.
-  // Both deviations are intentional; document them here so the seed script is aware.
+  let intervalMs: number;
+  try {
+    intervalMs = parseIntervalMs(values.interval ?? '2s');
+  } catch (err) {
+    console.error(`Error: --interval: ${(err as Error).message}`);
+    process.exit(1);
+  }
 
   const config: SimConfig = {
     url,
     keys,
     totalReports,
     center: { lat: centerLat, lng: centerLng },
-    radiusM: parseRadius(values.radius ?? '2km'),
-    intervalMs: parseIntervalMs(values.interval ?? '2s'),
+    radiusM,
+    intervalMs,
     falseRate,
     retryDup: values['retry-dup'] ?? false,
     offlineBurst: values['offline-burst'] ?? false,

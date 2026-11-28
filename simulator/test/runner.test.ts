@@ -11,6 +11,16 @@ async function makeStub(handler: (req: IncomingMessage, res: ServerResponse) => 
   return { baseUrl: `http://127.0.0.1:${port}`, close: () => server.close() };
 }
 
+/** Extract the parsed JSON data field from a multipart/form-data request body. */
+async function extractData(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const bodyBuf = Buffer.concat(chunks);
+  const contentType = req.headers['content-type'] ?? '';
+  const fd = await new Response(bodyBuf, { headers: { 'content-type': contentType } }).formData();
+  return JSON.parse(fd.get('data') as string) as Record<string, unknown>;
+}
+
 const BASE_CONFIG: SimConfig = {
   url: 'http://localhost:1',
   keys: ['k1', 'k2'],
@@ -26,34 +36,36 @@ const BASE_CONFIG: SimConfig = {
 
 describe('runSimulation', () => {
   it('summary.total equals totalReports (no retry-dup)', async () => {
-    let reqCount = 0;
+    let reportCount = 0;
     const stub = await makeStub((req, res) => {
       req.resume();
       req.on('end', () => {
-        reqCount++;
-        res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }));
+        const isReport = req.url === '/api/v1/device/reports';
+        if (isReport) reportCount++;
+        // Heartbeats return 204, reports return 201
+        const status = isReport ? 201 : 204;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(isReport ? JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }) : '{}');
       });
     });
     const summary = await runSimulation({ ...BASE_CONFIG, url: stub.baseUrl });
     stub.close();
     expect(summary.total).toBe(BASE_CONFIG.totalReports);
     expect(summary.created).toBe(BASE_CONFIG.totalReports);
-    expect(reqCount).toBe(BASE_CONFIG.totalReports);
+    expect(reportCount).toBe(BASE_CONFIG.totalReports);
   });
 
   it('--retry-dup sends duplicate clientReportIds (same ID appears more than once)', async () => {
     const receivedIds: string[] = [];
     const stub = await makeStub(async (req, res) => {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk as Buffer);
-      const bodyBuf = Buffer.concat(chunks);
-      const contentType = req.headers['content-type'] ?? '';
+      if (req.url !== '/api/v1/device/reports') {
+        req.resume();
+        req.on('end', () => { res.writeHead(204); res.end('{}'); });
+        return;
+      }
       try {
-        const fd = await new Response(bodyBuf, { headers: { 'content-type': contentType } }).formData();
-        const dataStr = fd.get('data') as string;
-        const parsed = JSON.parse(dataStr) as { clientReportId?: string };
-        receivedIds.push(parsed.clientReportId ?? '');
+        const data = await extractData(req);
+        receivedIds.push((data.clientReportId as string) ?? '');
       } catch {
         // ignore parse failures for this check
       }
@@ -75,17 +87,16 @@ describe('runSimulation', () => {
   it('--offline-burst sends backdated capturedAt values and uses distinct IDs', async () => {
     const receivedReports: Array<{ clientReportId: string; capturedAt: string }> = [];
     const stub = await makeStub(async (req, res) => {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk as Buffer);
-      const bodyBuf = Buffer.concat(chunks);
-      const contentType = req.headers['content-type'] ?? '';
+      if (req.url !== '/api/v1/device/reports') {
+        req.resume();
+        req.on('end', () => { res.writeHead(204); res.end('{}'); });
+        return;
+      }
       try {
-        const fd = await new Response(bodyBuf, { headers: { 'content-type': contentType } }).formData();
-        const dataStr = fd.get('data') as string;
-        const parsed = JSON.parse(dataStr) as { clientReportId?: string; capturedAt?: string };
+        const data = await extractData(req);
         receivedReports.push({
-          clientReportId: parsed.clientReportId ?? '',
-          capturedAt: parsed.capturedAt ?? '',
+          clientReportId: (data.clientReportId as string) ?? '',
+          capturedAt: (data.capturedAt as string) ?? '',
         });
       } catch {
         // ignore parse failures
@@ -109,21 +120,64 @@ describe('runSimulation', () => {
     expect(hasBackdated).toBe(true);
   });
 
-  it('is deterministic: same seed produces same summary counts', async () => {
-    async function runAndCount() {
-      const stub = await makeStub((req, res) => {
+  it('--offline-burst sends burst passes in ascending capturedAt order', async () => {
+    const receivedTimestamps: number[] = [];
+    // Track only burst requests (the first burstCount requests are the burst)
+    const burstCount = Math.max(1, Math.ceil(BASE_CONFIG.totalReports * 0.2));
+    const stub = await makeStub(async (req, res) => {
+      if (req.url !== '/api/v1/device/reports') {
         req.resume();
-        req.on('end', () => {
-          res.writeHead(201, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }));
-        });
-      });
-      const s = await runSimulation({ ...BASE_CONFIG, url: stub.baseUrl });
-      stub.close();
-      return s;
+        req.on('end', () => { res.writeHead(204); res.end('{}'); });
+        return;
+      }
+      try {
+        const data = await extractData(req);
+        if (receivedTimestamps.length < burstCount) {
+          receivedTimestamps.push(new Date(data.capturedAt as string).getTime());
+        }
+      } catch {
+        // ignore parse failures
+      }
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }));
+    });
+    await runSimulation({ ...BASE_CONFIG, url: stub.baseUrl, offlineBurst: true });
+    stub.close();
+    // Burst capturedAt timestamps must be non-decreasing (ascending order)
+    for (let i = 1; i < receivedTimestamps.length; i++) {
+      expect(receivedTimestamps[i]).toBeGreaterThanOrEqual(receivedTimestamps[i - 1]);
     }
-    const a = await runAndCount();
-    const b = await runAndCount();
-    expect(a.total).toBe(b.total);
+  });
+
+  it('is deterministic: same seed produces same lat/lng sequence', async () => {
+    async function runAndCapture(): Promise<Array<{ lat: number; lng: number }>> {
+      const positions: Array<{ lat: number; lng: number }> = [];
+      const stub = await makeStub(async (req, res) => {
+        if (req.url !== '/api/v1/device/reports') {
+          req.resume();
+          req.on('end', () => { res.writeHead(204); res.end('{}'); });
+          return;
+        }
+        try {
+          const data = await extractData(req);
+          const gps = data.gps as { lat: number; lng: number } | undefined;
+          if (gps) positions.push({ lat: gps.lat, lng: gps.lng });
+        } catch {
+          // ignore
+        }
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ reportId: 'r1', potholeId: 'p1', isNewPothole: true }));
+      });
+      await runSimulation({ ...BASE_CONFIG, url: stub.baseUrl });
+      stub.close();
+      return positions;
+    }
+    const a = await runAndCapture();
+    const b = await runAndCapture();
+    expect(a.length).toBe(b.length);
+    for (let i = 0; i < a.length; i++) {
+      expect(a[i].lat).toBeCloseTo(b[i].lat, 8);
+      expect(a[i].lng).toBeCloseTo(b[i].lng, 8);
+    }
   });
 });

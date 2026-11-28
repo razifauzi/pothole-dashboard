@@ -46,13 +46,13 @@ describe('randomPointInCircle', () => {
 });
 
 describe('addGPSNoise', () => {
-  it('noisy positions stay within ~40 m (3 sigma) of original for sigma=5', () => {
+  it('noisy positions stay within ~25 m (8 sigma) of original for sigma=3', () => {
     const rng = mulberry32(3);
     const lat = 3.139, lng = 101.687;
     for (let i = 0; i < 500; i++) {
-      const p = addGPSNoise(lat, lng, 5, rng);
+      const p = addGPSNoise(lat, lng, 3, rng);
       const d = haversineDistance(lat, lng, p.lat, p.lng);
-      expect(d).toBeLessThan(40); // 8 sigma is astronomically unlikely
+      expect(d).toBeLessThan(25); // 8 sigma is astronomically unlikely
     }
   });
 });

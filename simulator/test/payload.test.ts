@@ -4,10 +4,13 @@ import { buildReportPayload, buildHeartbeatPayload } from '../src/payload';
 import { seedPotholes, buildPasses } from '../src/scenario';
 import { mulberry32 } from '../src/prng';
 
+const CENTER = { lat: 3.139, lng: 101.687 };
+const RADIUS_M = 2000;
+
 function makePasses(seed: number, count: number) {
   const rng = mulberry32(seed);
-  const potholes = seedPotholes({ lat: 3.139, lng: 101.687 }, 2000, 10, rng);
-  return buildPasses(potholes, ['k1', 'k2'], count, 0.15, rng);
+  const potholes = seedPotholes(CENTER, RADIUS_M, 10, rng);
+  return buildPasses(potholes, CENTER, RADIUS_M, ['k1', 'k2'], count, 0.15, rng);
 }
 
 describe('buildReportPayload', () => {
@@ -37,7 +40,7 @@ describe('buildReportPayload', () => {
     const rng = mulberry32(99);
     const potholes = seedPotholes({ lat: 3.0, lng: 101.0 }, 500, 5, rng);
     // Build enough passes to get at least one with a measurement
-    const passes = buildPasses(potholes, ['k1'], 100, 0, rng);
+    const passes = buildPasses(potholes, { lat: 3.0, lng: 101.0 }, 500, ['k1'], 100, 0, rng);
     const withMeasurement = passes.filter(p => p.measurement != null);
     expect(withMeasurement.length).toBeGreaterThan(0);
     for (const p of withMeasurement) {

@@ -1,3 +1,6 @@
+// Spec §12 deviation: the spec requests openly licensed photos in simulator/photos/ with
+// ATTRIBUTION.md, but the no-downloads rule requires synthetic JPEGs instead.
+// Both deviations are intentional; document them here so the seed script is aware.
 import sharp from 'sharp';
 
 const W = 320;
