@@ -1,6 +1,8 @@
-import { BulkTransitionRequest, PotholeListQuery, TransitionRequest, type AuditListResponse } from "@pothole/shared";
+import { BulkTransitionRequest, CreateNoteFields, PotholeListQuery, TransitionRequest, type AuditListResponse } from "@pothole/shared";
 import { Router } from "express";
+import multer from "multer";
 import type { EventBus } from "../../events/bus";
+import { addNote } from "../../portal/notes";
 import { getPotholeDetail, listAudit, listPotholes } from "../../portal/pothole-queries";
 import { bulkTransition, transitionPothole, type TransitionOutcome } from "../../portal/transition-pothole";
 import type { AppDeps } from "../app";
@@ -43,6 +45,20 @@ export function potholesRouter(deps: AppDeps): Router {
     const outcome = await transitionPothole(deps.prisma, currentUser(res), id, body);
     publishUpdated(deps.events, outcome);
     res.json(outcome.pothole);
+  });
+
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 16 * 1024 },
+  });
+
+  router.post("/:id/notes", upload.single("photo"), async (req, res) => {
+    const id = parseId(req.params.id, "Pothole");
+    const { text } = parseOr400(CreateNoteFields, { text: req.body?.text });
+    const photo = req.file && req.file.size > 0 ? req.file.buffer : undefined;
+    const outcome = await addNote(deps.prisma, deps.photoDir, currentUser(res), id, text, photo);
+    deps.events.publish({ type: "pothole.updated", data: { potholeId: id, status: outcome.status } }, outcome.crewIds);
+    res.status(201).json(outcome.note);
   });
 
   return router;
