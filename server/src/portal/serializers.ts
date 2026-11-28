@@ -1,5 +1,6 @@
-import type { Note as DbNote, Pothole, Prisma, Report as DbReport, User as DbUser } from "@prisma/client";
-import type { AiAnalysis, Note, PotholeSummary, Report, User } from "@pothole/shared";
+import type { Device as DbDevice, Note as DbNote, Pothole, Prisma, Report as DbReport, User as DbUser } from "@prisma/client";
+import type { AiAnalysis, Device, Note, PotholeSummary, Report, User } from "@pothole/shared";
+import { dashboard } from "../config/scoring";
 
 export const iso = (d: Date): string => d.toISOString();
 export const isoOrNull = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -106,5 +107,19 @@ export function toNote(n: NoteWithAuthor): Note {
     text: n.text,
     photoUrl: n.photoPath ? photoUrl(n.id) : null,
     createdAt: iso(n.createdAt),
+  };
+}
+
+export function toDevice(d: DbDevice, reports24h: number, now = new Date()): Device {
+  return {
+    id: d.id,
+    name: d.name,
+    firmwareVersion: d.firmwareVersion,
+    lastSeenAt: isoOrNull(d.lastSeenAt),
+    batteryPct: d.batteryPct,
+    active: d.active,
+    online: d.lastSeenAt !== null && now.getTime() - d.lastSeenAt.getTime() < dashboard.deviceOfflineAfterMin * 60_000,
+    reports24h,
+    createdAt: iso(d.createdAt),
   };
 }
