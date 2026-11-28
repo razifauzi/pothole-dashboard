@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { PrismaClient } from "@prisma/client";
 import cookieParser from "cookie-parser";
 import express from "express";
@@ -6,14 +8,15 @@ import type { EventBus } from "../events/bus";
 import { errorHandler } from "./error-handler";
 import { authRouter } from "./routes/auth";
 import { deviceRouter } from "./routes/device";
+import { devicesRouter } from "./routes/devices";
 import { eventsRouter } from "./routes/events";
 import { healthRouter } from "./routes/health";
 import { photosRouter } from "./routes/photos";
 import { potholesRouter } from "./routes/potholes";
-import { devicesRouter } from "./routes/devices";
 import { statsRouter } from "./routes/stats";
 import { usersRouter } from "./routes/users";
 import { ignoreZonesRouter, zonesRouter } from "./routes/zones";
+import { spaRouter } from "./spa";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -36,7 +39,16 @@ export interface AppDeps {
 export function createApp(deps: AppDeps) {
   const app = express();
   app.set("trust proxy", 1);
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // OSM map tiles (Plan 5b) and blob: previews of photos picked for upload.
+          "img-src": ["'self'", "data:", "blob:", "https://tile.openstreetmap.org"],
+        },
+      },
+    }),
+  );
   app.use(cookieParser());
 
   app.use("/api", healthRouter(deps));
@@ -56,6 +68,8 @@ export function createApp(deps: AppDeps) {
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
   });
+  // Only once the web app is built into WEB_DIST_DIR; otherwise non-API routes stay plain 404s.
+  if (deps.webDistDir && existsSync(join(deps.webDistDir, "index.html"))) app.use(spaRouter(deps.webDistDir));
   app.use(errorHandler);
   return app;
 }
