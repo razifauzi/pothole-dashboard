@@ -76,6 +76,11 @@ export function ZonesPage() {
     onSuccess: (_, { of }) => {
       toast.success("Deleted");
       void queryClient.invalidateQueries({ queryKey: of === "zones" ? queryKeys.zones : queryKeys.ignoreZones });
+      // Potholes in a deleted zone become unzoned.
+      if (of === "zones") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.potholes.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
+      }
     },
     onError: (error) => toast.error(errorMessage(error)),
   });

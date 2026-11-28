@@ -1,4 +1,5 @@
 import { AiVerdict, PotholeStatus, SeverityLevel, type Zone } from "@pothole/shared";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -14,19 +15,50 @@ export interface FilterBarProps {
 }
 
 const orUndefined = (s: string) => (s === "" ? undefined : s);
+const SEARCH_DEBOUNCE_MS = 300;
+
+/** Holds the typed text locally and reports it once typing pauses, so each keystroke doesn't refetch. */
+function SearchInput({ value, onChange }: { value: string | undefined; onChange(q: string | undefined): void }) {
+  const [text, setText] = useState(value ?? "");
+  const sent = useRef(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // Adopt changes made elsewhere (e.g. "Clear filters"), but not the echo of what we just sent.
+  useEffect(() => {
+    if (value !== sent.current) {
+      sent.current = value;
+      setText(value ?? "");
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const q = orUndefined(text);
+    if (q === sent.current) return;
+    const timer = setTimeout(() => {
+      sent.current = q;
+      onChangeRef.current(q);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  return (
+    <Input
+      aria-label="Search"
+      placeholder="Search ID, street or zone"
+      className="w-full sm:w-56"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+    />
+  );
+}
 
 export function FilterBar({ value, onChange, zones, className }: FilterBarProps) {
   const patch = (next: PotholeFilters) => onChange({ ...value, ...next });
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <Input
-        aria-label="Search"
-        placeholder="Search ID, street or zone"
-        className="w-full sm:w-56"
-        value={value.q ?? ""}
-        onChange={(e) => patch({ q: orUndefined(e.target.value) })}
-      />
+      <SearchInput value={value.q} onChange={(q) => patch({ q })} />
       <NativeSelect aria-label="Status" value={value.status ?? ""} onChange={(e) => patch({ status: orUndefined(e.target.value) as PotholeStatus | undefined })}>
         <NativeSelectOption value="">Any status</NativeSelectOption>
         {PotholeStatus.options.map((s) => (

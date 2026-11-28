@@ -1,6 +1,7 @@
 import type { Zone } from "@pothole/shared";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { FilterBar } from "./filter-bar";
 import { filtersFromSearchParams, filtersToSearchParams } from "./filters";
@@ -24,6 +25,14 @@ describe("filters <-> URL", () => {
   it("ignores unknown keys and drops invalid values", () => {
     expect(filtersFromSearchParams(new URLSearchParams("page=3&severity=HIGH"))).toEqual({ severity: "HIGH" });
     expect(filtersFromSearchParams(new URLSearchParams("status=BROKEN"))).toEqual({});
+  });
+
+  it("keeps the valid keys when one value is invalid", () => {
+    expect(filtersFromSearchParams(new URLSearchParams("status=BOGUS&q=ampang&severity=HIGH"))).toEqual({ q: "ampang", severity: "HIGH" });
+  });
+
+  it("keeps spaces in the search text", () => {
+    expect(filtersFromSearchParams(new URLSearchParams({ q: "Jalan " }))).toEqual({ q: "Jalan " });
   });
 });
 
@@ -50,11 +59,32 @@ describe("FilterBar", () => {
     expect(onChange).toHaveBeenCalledWith({ recurring: true });
   });
 
-  it("reports search text", async () => {
+  it("reports search text once typing pauses", async () => {
     const onChange = vi.fn();
     render(<FilterBar value={{}} onChange={onChange} zones={zones} />);
-    await userEvent.setup().type(screen.getByLabelText("Search"), "J");
-    expect(onChange).toHaveBeenCalledWith({ q: "J" });
+    await userEvent.setup().type(screen.getByLabelText("Search"), "Jal");
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ q: "Jal" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets you type a multi-word search through the URL round-trip", async () => {
+    const onChange = vi.fn();
+    function UrlBackedBar() {
+      const [params, setParams] = useState(new URLSearchParams());
+      const change = (next: Parameters<typeof onChange>[0]) => {
+        onChange(next);
+        setParams(filtersToSearchParams(next));
+      };
+      return <FilterBar value={filtersFromSearchParams(params)} onChange={change} zones={zones} />;
+    }
+    render(<UrlBackedBar />);
+    const user = userEvent.setup();
+    const search = screen.getByLabelText("Search");
+    await user.type(search, "Jalan ");
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ q: "Jalan " }));
+    await user.type(search, "Ampang");
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ q: "Jalan Ampang" }));
+    expect(search).toHaveValue("Jalan Ampang");
   });
 
   it("clears every filter, and hides the button when nothing is set", async () => {

@@ -1,4 +1,5 @@
 import { PotholeListQuery, type AiVerdict, type PotholeStatus, type SeverityLevel } from "@pothole/shared";
+import { z } from "zod";
 
 export interface PotholeFilters {
   status?: PotholeStatus;
@@ -11,15 +12,21 @@ export interface PotholeFilters {
   to?: string;
 }
 
+// q is not trimmed here: the search box is controlled by the URL, so trimming would eat the space between words.
 const FilterSchema = PotholeListQuery.pick({
-  status: true, severity: true, zoneId: true, aiVerdict: true, recurring: true, q: true, from: true, to: true,
-});
-const FILTER_KEYS: readonly string[] = Object.keys(FilterSchema.shape);
+  status: true, severity: true, zoneId: true, aiVerdict: true, recurring: true, from: true, to: true,
+}).extend({ q: z.string().max(100).optional() });
 
+/** Parses each known key on its own, so one invalid value drops only that key. */
 export function filtersFromSearchParams(params: URLSearchParams): PotholeFilters {
-  const raw = Object.fromEntries([...params].filter(([key, value]) => FILTER_KEYS.includes(key) && value !== ""));
-  const parsed = FilterSchema.safeParse(raw);
-  return parsed.success ? parsed.data : {};
+  const filters: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(FilterSchema.shape)) {
+    const value = params.get(key);
+    if (!value) continue;
+    const parsed = schema.safeParse(value);
+    if (parsed.success) filters[key] = parsed.data;
+  }
+  return filters as PotholeFilters;
 }
 
 export function filtersToSearchParams(filters: PotholeFilters): URLSearchParams {

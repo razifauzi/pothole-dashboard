@@ -13,8 +13,10 @@ interface Kpi {
 export function KpiCards({ kpis, slaDays }: { kpis: DashboardStats["kpis"]; slaDays: number }) {
   const items: Kpi[] = [
     { label: "Open potholes", value: kpis.open, to: "/potholes" },
-    { label: "New today", value: kpis.newToday, to: "/potholes?status=NEW" },
-    { label: "Critical open", value: kpis.criticalOpen, to: "/potholes?severity=CRITICAL", alert: kpis.criticalOpen > 0 },
+    // "Today" is the UTC date, matching the list's `from` filter.
+    { label: "New today", value: kpis.newToday, to: `/potholes?from=${new Date().toISOString().slice(0, 10)}` },
+    // No link: the list has no "open only" filter, so severity=CRITICAL would also show fixed and rejected ones.
+    { label: "Critical open", value: kpis.criticalOpen, alert: kpis.criticalOpen > 0 },
     { label: "Avg days to fix", value: kpis.avgDaysToFix ?? "—" },
     { label: `Overdue (> ${slaDays} days)`, value: kpis.overdue, alert: kpis.overdue > 0 },
     { label: "Devices offline", value: kpis.devicesOffline, to: "/devices", alert: kpis.devicesOffline > 0 },

@@ -235,8 +235,7 @@ export function addNote(db: MockDb, actor: Actor, potholeId: string, text: strin
 // ---------- dashboard ----------
 export function dashboardStats(db: MockDb, now: number = Date.now()): DashboardStats {
   const open = db.potholes.filter(isOpen);
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
+  const today = iso(now).slice(0, 10); // UTC day, like reportsPerDay and the `from` filter
   const fixed = db.potholes.filter((p) => p.fixedAt !== null);
   const avgDays = fixed.length
     ? fixed.reduce((sum, p) => sum + (Date.parse(p.fixedAt!) - Date.parse(p.firstReportedAt)), 0) / fixed.length / DAY_MS
@@ -256,7 +255,7 @@ export function dashboardStats(db: MockDb, now: number = Date.now()): DashboardS
   return {
     kpis: {
       open: open.length,
-      newToday: db.potholes.filter((p) => Date.parse(p.firstReportedAt) >= startOfToday.getTime()).length,
+      newToday: db.potholes.filter((p) => p.firstReportedAt.slice(0, 10) === today).length,
       criticalOpen: open.filter((p) => p.severityLevel === "CRITICAL").length,
       avgDaysToFix: avgDays === null ? null : Math.round(avgDays * 10) / 10,
       overdue: open.filter((p) => now - Date.parse(p.firstReportedAt) > SLA_DAYS * DAY_MS).length,

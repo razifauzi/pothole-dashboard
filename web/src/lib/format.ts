@@ -1,10 +1,6 @@
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
-export function daysSince(iso: string, now: number = Date.now()): number {
-  return Math.max(0, Math.floor((now - Date.parse(iso)) / DAY_MS));
-}
-
 /** "just now", "5h", "12d" — compact age for tables and cards. */
 export function formatAge(iso: string, now: number = Date.now()): string {
   const ms = now - Date.parse(iso);

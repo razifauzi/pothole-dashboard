@@ -11,6 +11,11 @@ import { errorMessage } from "@/api/client";
 import { listPotholes } from "@/api/endpoints";
 import { queryKeys } from "@/api/query-keys";
 import { formatAge } from "@/lib/format";
+
+const ageText = (iso: string) => {
+  const age = formatAge(iso);
+  return age === "just now" ? age : `${age} ago`;
+};
 import { googleMapsUrl } from "@/features/map/google-maps";
 
 const ACTIVE: readonly PotholeStatus[] = ["ASSIGNED", "IN_REPAIR"];
@@ -51,7 +56,7 @@ export function MyJobsPage() {
                   <div>
                     <div className="font-medium">{p.address ?? "No address"}</div>
                     <div className="text-sm text-muted-foreground">
-                      {p.zoneName ?? "Unzoned"} · reported {formatAge(p.firstReportedAt)} ago · {p.reportCount} reports
+                      {p.zoneName ?? "Unzoned"} · reported {ageText(p.firstReportedAt)} · {p.reportCount} reports
                     </div>
                   </div>
                   <div className="flex gap-2">
