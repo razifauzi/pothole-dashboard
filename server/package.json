@@ -16,6 +16,7 @@
     "@pothole/shared": "*",
     "@prisma/client": "^6.19.3",
     "pino": "^10.4.0",
+    "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
