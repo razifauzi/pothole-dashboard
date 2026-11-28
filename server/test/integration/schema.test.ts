@@ -24,4 +24,20 @@ describe("database schema", () => {
     await prisma.report.create({ data });
     await expect(prisma.report.create({ data })).rejects.toMatchObject({ code: "P2002" });
   });
+
+  it("stores notes and deletes them with their pothole", async () => {
+    const user = await prisma.user.create({
+      data: { name: "A", email: "a@test.my", passwordHash: "x", role: "ADMIN" },
+    });
+    const now = new Date();
+    const pothole = await prisma.pothole.create({
+      data: { lat: 3.1, lng: 101.6, firstReportedAt: now, lastReportedAt: now, reportCount: 1 },
+    });
+    const note = await prisma.note.create({
+      data: { potholeId: pothole.id, authorId: user.id, text: "Cones placed", photoPath: "ab/x.jpg", thumbPath: "ab/x_thumb.jpg" },
+    });
+    expect(note.photoPath).toBe("ab/x.jpg");
+    await prisma.pothole.delete({ where: { id: pothole.id } });
+    expect(await prisma.note.count()).toBe(0);
+  });
 });
