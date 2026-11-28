@@ -7,6 +7,7 @@ import { errorHandler } from "./error-handler";
 import { authRouter } from "./routes/auth";
 import { deviceRouter } from "./routes/device";
 import { healthRouter } from "./routes/health";
+import { potholesRouter } from "./routes/potholes";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -36,6 +37,8 @@ export function createApp(deps: AppDeps) {
   app.use("/api/v1/device", deviceRouter(deps));
   app.use("/api/v1", express.json({ limit: "100kb" }));
   app.use("/api/v1/auth", authRouter(deps));
+
+  app.use("/api/v1/potholes", potholesRouter(deps));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
