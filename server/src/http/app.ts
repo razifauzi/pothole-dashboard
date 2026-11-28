@@ -6,6 +6,7 @@ import type { EventBus } from "../events/bus";
 import { errorHandler } from "./error-handler";
 import { authRouter } from "./routes/auth";
 import { deviceRouter } from "./routes/device";
+import { eventsRouter } from "./routes/events";
 import { healthRouter } from "./routes/health";
 import { photosRouter } from "./routes/photos";
 import { potholesRouter } from "./routes/potholes";
@@ -50,6 +51,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/v1/zones", zonesRouter(deps));
   app.use("/api/v1/ignore-zones", ignoreZonesRouter(deps));
   app.use("/api/v1/users", usersRouter(deps));
+  app.use("/api/v1/events", eventsRouter(deps));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
