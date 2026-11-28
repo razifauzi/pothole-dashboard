@@ -6,6 +6,13 @@ import { BASE, postReport, reportData } from "../helpers/reports";
 
 const at = (northM: number, eastM = 0) => offsetMeters(BASE.lat, BASE.lng, northM, eastM);
 
+async function seedPothole(northM: number, headingDeg: number | null) {
+  const now = new Date();
+  return prisma.pothole.create({
+    data: { ...at(northM), headingDeg, reportCount: 1, firstReportedAt: now, lastReportedAt: now },
+  });
+}
+
 async function setup() {
   const { app } = await makeApp();
   const { key } = await createTestDevice();
@@ -106,5 +113,58 @@ describe("grouping", () => {
     const p = await prisma.pothole.findFirstOrThrow();
     expect(p.reportCount).toBe(5);
     expect(results.filter((r) => r.body.isNewPothole)).toHaveLength(1);
+  });
+  it("does not merge into a fixed pothole", async () => {
+    const { app, key } = await setup();
+    const a = await postReport(app, key, reportData());
+    const longAgo = new Date(Date.now() - 200 * 24 * 3_600_000);
+    await prisma.pothole.update({ where: { id: a.body.potholeId }, data: { status: "FIXED", fixedAt: longAgo } });
+    const b = await postReport(app, key, reportData({ gps: at(1) }));
+    expect(b.body.isNewPothole).toBe(true);
+    expect(b.body.potholeId).not.toBe(a.body.potholeId);
+  });
+
+  it("merges into the nearest open pothole", async () => {
+    const { app, key } = await setup();
+    await seedPothole(0, 90);
+    const near = await seedPothole(8, 90);
+    const b = await postReport(app, key, reportData({ gps: { ...at(6), headingDeg: 90 } }));
+    expect(b.body.isNewPothole).toBe(false);
+    expect(b.body.potholeId).toBe(near.id);
+  });
+
+  it("skips a nearer pothole with an incompatible heading for a farther compatible one", async () => {
+    const { app, key } = await setup();
+    const far = await seedPothole(0, 90);
+    await seedPothole(8, 270);
+    const b = await postReport(app, key, reportData({ gps: { ...at(6), headingDeg: 90 } }));
+    expect(b.body.isNewPothole).toBe(false);
+    expect(b.body.potholeId).toBe(far.id);
+  });
+
+  it("merges any heading into a pothole without a heading", async () => {
+    const { app, key } = await setup();
+    const p = await seedPothole(0, null);
+    const b = await postReport(app, key, reportData({ gps: { ...at(2), headingDeg: 200 } }));
+    expect(b.body.potholeId).toBe(p.id);
+  });
+
+  it("only the newest report updates the heading", async () => {
+    const { app, key } = await setup();
+    const now = Date.now();
+    const a = await postReport(app, key, reportData({ capturedAt: new Date(now).toISOString(), gps: { headingDeg: 90 } }));
+    await postReport(app, key, reportData({ capturedAt: new Date(now - 60_000).toISOString(), gps: { ...at(1), headingDeg: 120 } }));
+    expect((await prisma.pothole.findUniqueOrThrow({ where: { id: a.body.potholeId } })).headingDeg).toBe(90);
+    await postReport(app, key, reportData({ capturedAt: new Date(now + 60_000).toISOString(), gps: { ...at(1), headingDeg: 100 } }));
+    expect((await prisma.pothole.findUniqueOrThrow({ where: { id: a.body.potholeId } })).headingDeg).toBe(100);
+  });
+
+  it("raises the priority score after a merge", async () => {
+    const { app, key } = await setup();
+    const a = await postReport(app, key, reportData());
+    const before = await prisma.pothole.findUniqueOrThrow({ where: { id: a.body.potholeId } });
+    await postReport(app, key, reportData({ gps: at(2) }));
+    const after = await prisma.pothole.findUniqueOrThrow({ where: { id: a.body.potholeId } });
+    expect(after.priorityScore).toBeGreaterThan(before.priorityScore);
   });
 });
