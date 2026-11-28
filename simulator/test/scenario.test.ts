@@ -98,6 +98,8 @@ describe('buildPasses', () => {
     const potholes = seedPotholes(CENTER, RADIUS_M, 10, rng());
     const passes = buildPasses(potholes, CENTER, RADIUS_M, ['k1'], 200, 0.3, rng());
     const falsePasses = passes.filter(p => p.photoType !== 'pothole');
+    // With falseRate=0.3 and 200 passes we must have at least some false passes.
+    expect(falsePasses.length).toBeGreaterThan(0);
     // Every false-trigger pass must be more than 10 m from every true pothole location.
     // (False sites are seeded 30 m away; GPS noise σ=3 m leaves ample margin.)
     for (const fp of falsePasses) {

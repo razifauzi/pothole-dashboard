@@ -126,13 +126,27 @@ describe('sendReport', () => {
     expect(result.error).toBeDefined();
   });
 
-  it('retries on network error (fetch throws) with same backoff as 5xx, then reports failure', async () => {
-    // A server that closes the port immediately causes fetch to throw a network error.
-    // Start a stub, record its port, then close it before the request is made so fetch throws.
-    const stub = await makeStub([{ status: 201, body: { reportId: 'r1', potholeId: 'p1', isNewPothole: true } }]);
-    const { baseUrl } = stub;
-    // Close the server so all connection attempts fail
-    stub.close();
+  it('retries on network error (connection dropped), succeeds on a later attempt', async () => {
+    // The first connection is dropped immediately (socket destroyed without a response),
+    // which causes fetch to throw. The second attempt returns 201.
+    // This verifies that network errors use the same retry path as 5xx responses.
+    let attemptCount = 0;
+    const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+      attemptCount++;
+      req.resume();
+      if (attemptCount === 1) {
+        // Drop the connection to force a network error on the first attempt.
+        req.socket?.destroy();
+        return;
+      }
+      req.on('end', () => {
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ reportId: 'r-retry', potholeId: 'p-retry', isNewPothole: true }));
+      });
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
 
     const result = await sendReport(
       baseUrl, 'k1',
@@ -140,9 +154,12 @@ describe('sendReport', () => {
       FAKE_PHOTO,
       { retryDelaysMs: ZERO_DELAYS },
     );
-    // After exhausting retries, must report failure (httpStatus 0 = network error)
-    expect(result.httpStatus).toBe(0);
-    expect(result.error).toBeDefined();
+    server.close();
+    // The retry succeeded: final status is 201.
+    expect(result.httpStatus).toBe(201);
+    expect(result.reportId).toBe('r-retry');
+    // At least 2 attempts: 1 dropped + 1 success.
+    expect(attemptCount).toBeGreaterThanOrEqual(2);
   });
 });
 
