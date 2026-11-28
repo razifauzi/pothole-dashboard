@@ -205,7 +205,8 @@ interface VisionAnalyzer {
 ```
 - `AiResult` is validated with a shared Zod schema (`isPothole`, `confidence`, `damageType`, `visualSeverity`, `photoQuality`, `description`). Invalid output = failure (never guessed).
 - Adapters: `AnthropicAnalyzer` (`@anthropic-ai/sdk`, image content block + structured output), `OpenAIAnalyzer` (`openai` SDK, image input + JSON schema response format). `NoopAnalyzer` when disabled. Adding a provider = one new file implementing the interface + registry entry.
-- Config: `AI_PROVIDER=anthropic|openai|none`, `AI_MODEL` (default `claude-opus-5-5` for anthropic; set explicitly for others), `AI_API_KEY`, `AI_TIMEOUT_MS=30000`.
+- Config: `AI_PROVIDER=anthropic|openai|none` (deployment uses **openai**), `AI_MODEL` (cost-first: default `gpt-5.4-nano` for openai, `claude-haiku-5-5` for anthropic), `AI_API_KEY`, `AI_TIMEOUT_MS=30000`.
+- Cost controls: cheapest vision-capable model by default; images sent at low detail (downscaled to ≤512 px, `detail: "low"` for OpenAI); minimal reasoning effort; short structured output; sampling rule in 4.4 (first report + every 5th).
 - Worker: in-process loop polls `AiAnalysis` where `status=PENDING and nextAttemptAt<=now` (`FOR UPDATE SKIP LOCKED`), concurrency 2. On failure: `attempts++`, backoff 1 min / 5 min / 30 min, then `FAILED`. On success: store result, recompute pothole `aiVerdict` + priority, audit `AI_ANALYZED`, emit SSE.
 - Prompt sends the photo plus sensor context (peak g, speed, measurements) and asks for a classification; it instructs the model not to invent precise dimensions.
 - Privacy note in README: photos are sent to the configured provider.
