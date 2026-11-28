@@ -180,7 +180,7 @@ export async function runAiWorkerOnce(deps: AiWorkerDeps, limit: number = ai.wor
   await Promise.all(
     jobs.map((j) =>
       processJob(deps, j.id).catch((err) =>
-        logger.error({ err, analysisId: j.id }, "AI job crashed; it will be retried when its lease expires"),
+        logger.error({ err: describeError(err), analysisId: j.id }, "AI job crashed; it will be retried when its lease expires"),
       ),
     ),
   );
@@ -202,7 +202,7 @@ export function startAiWorker(deps: AiWorkerDeps, opts: { pollIntervalMs?: numbe
   const tick = () => {
     current = runAiWorkerOnce(deps)
       .catch((err) => {
-        logger.error({ err }, "AI worker poll failed");
+        logger.error({ err: describeError(err) }, "AI worker poll failed");
         return 0;
       })
       .then((claimed) => {
