@@ -165,7 +165,31 @@ Output: `.env not found. Continuing without it.` (expected), `Device created: <i
 header `X-Device-Key: <key>`. The device connects to Cloudflare's edge certificate, so the firmware needs a current
 root CA bundle (not a pinned leaf certificate). Create one extra device named `Smoke Test` for section 7.
 
-## 7. Smoke test against the public URL
+## 7. Seed initial data
+
+Dokploy → `pothole` service → **Docker Terminal** → container `app` → shell `sh`
+(working directory is `/app/server`; `npm run seed` reads the container environment — no `.env` needed):
+
+```sh
+# Minimal: creates 4 KL zones, 1 admin + 4 crew + 1 device "Car 1".
+# Generated passwords and device key are printed once — copy them before closing this terminal.
+npm run seed
+
+# With explicit credentials (nothing is printed for provided passwords):
+SEED_ADMIN_EMAIL=admin@agora.my \
+SEED_ADMIN_PASSWORD=<strong-password> \
+SEED_CREW_PASSWORD=<strong-password> \
+SEED_DEVICES="Car 1,Car 2" \
+  npm run seed
+
+# With a demo dataset (~30 reports with varied statuses for a live-looking map):
+npm run seed -- --demo
+```
+
+The command is **idempotent**: run it again at any time and it only reports "exists" for records that already exist.
+Device keys and generated passwords are printed only on the run that creates the record — never on a repeat run.
+
+## 9. Smoke test against the public URL
 
 From a dev machine with the repo checked out (Git Bash):
 ```bash
@@ -194,7 +218,7 @@ After Plans 3 and 5: open the site, log in as the admin, and check that the smok
 Reject them as `NOT_POTHOLE`, then deactivate the smoke device in the portal (or in the Postgres terminal:
 `UPDATE "Device" SET active = false WHERE name = 'Smoke Test';`).
 
-## 8. Backups
+## 10. Backups
 
 | What | Where it lives | How |
 |---|---|---|
@@ -208,7 +232,7 @@ Run a restore drill once: restore the latest DB backup into a scratch database
 
 Before deploying a release that contains a new Prisma migration, run a manual DB backup first (migrations only go forward).
 
-## 9. Rollback
+## 11. Rollback
 
 - **Code**: revert on `main` and push. Autodeploy builds the previous code:
   ```bash
@@ -221,7 +245,7 @@ Before deploying a release that contains a new Prisma migration, run a manual DB
   run the previous code.
 - **Config**: fix the variable in **Environment** and **Redeploy**.
 
-## 10. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
