@@ -1,0 +1,69 @@
+import { parseArgs } from 'node:util';
+import { parseRadius } from './geometry';
+import { runSimulation } from './runner';
+import type { SimConfig } from './types';
+
+function parseIntervalMs(input: string): number {
+  const msMatch = input.match(/^(\d+(?:\.\d+)?)\s*ms$/i);
+  if (msMatch) return parseFloat(msMatch[1]);
+  const sMatch = input.match(/^(\d+(?:\.\d+)?)\s*s?$/i);
+  if (sMatch) return parseFloat(sMatch[1]) * 1000;
+  throw new Error(`Cannot parse interval: "${input}". Use "2s" or "500ms".`);
+}
+
+function main() {
+  const { values } = parseArgs({
+    allowPositionals: false,
+    options: {
+      url:            { type: 'string' },
+      keys:           { type: 'string' },
+      reports:        { type: 'string', default: '50' },
+      center:         { type: 'string', default: '3.139,101.687' },
+      radius:         { type: 'string', default: '2km' },
+      interval:       { type: 'string', default: '2s' },
+      'false-rate':   { type: 'string', default: '0.15' },
+      'retry-dup':    { type: 'boolean', default: false },
+      'offline-burst':{ type: 'boolean', default: false },
+      seed:           { type: 'string' },
+    },
+  });
+
+  const url = values.url ?? process.env['SIM_URL'] ?? 'http://localhost:3000';
+  const rawKeys = values.keys ?? process.env['SIM_KEYS'];
+  if (!rawKeys) {
+    console.error('Error: --keys <k1,k2,...> or SIM_KEYS env var is required.');
+    process.exit(1);
+  }
+  const keys = rawKeys.split(',').map(k => k.trim()).filter(Boolean);
+  if (keys.length === 0) {
+    console.error('Error: at least one device key is required.');
+    process.exit(1);
+  }
+
+  const [centerLat, centerLng] = (values.center ?? '3.139,101.687')
+    .split(',')
+    .map(Number);
+
+  const config: SimConfig = {
+    url,
+    keys,
+    totalReports: parseInt(values.reports ?? '50', 10),
+    center: { lat: centerLat, lng: centerLng },
+    radiusM: parseRadius(values.radius ?? '2km'),
+    intervalMs: parseIntervalMs(values.interval ?? '2s'),
+    falseRate: parseFloat(values['false-rate'] ?? '0.15'),
+    retryDup: values['retry-dup'] ?? false,
+    offlineBurst: values['offline-burst'] ?? false,
+    seed: values.seed != null ? parseInt(values.seed, 10) : undefined,
+  };
+
+  console.log(`Starting simulator: ${config.totalReports} reports across ${keys.length} device(s) → ${url}`);
+  if (config.seed != null) console.log(`Seed: ${config.seed}`);
+
+  runSimulation(config).catch(err => {
+    console.error('Simulator failed:', err);
+    process.exit(1);
+  });
+}
+
+main();
