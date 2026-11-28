@@ -48,6 +48,24 @@ export function deviceRouter(deps: AppDeps): Router {
       data: { lastSeenAt: new Date(), firmwareVersion: data.firmwareVersion, batteryPct: data.batteryPct },
     });
 
+    if (!result.duplicate && result.potholeId) {
+      const pothole = await deps.prisma.pothole.findUniqueOrThrow({
+        where: { id: result.potholeId },
+        select: { severityLevel: true, assignedToId: true },
+      });
+      deps.events.publish(
+        {
+          type: "report.created",
+          data: {
+            reportId: result.reportId,
+            potholeId: result.potholeId,
+            isNewPothole: result.isNewPothole,
+            severityLevel: pothole.severityLevel,
+          },
+        },
+        pothole.assignedToId ? [pothole.assignedToId] : [],
+      );
+    }
     res.status(result.duplicate ? 200 : 201).json({
       reportId: result.reportId,
       potholeId: result.potholeId,

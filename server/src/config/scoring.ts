@@ -20,3 +20,10 @@ export const grouping = {
   recurringWindowDays: 90,
   lockCellM: 20,
 } as const;
+
+export const dashboard = {
+  /** Open potholes older than this are "overdue" (spec §8). */
+  slaDays: 14,
+  /** Devices are offline after this long without a report or heartbeat (spec §5). */
+  deviceOfflineAfterMin: 30,
+} as const;

@@ -9,15 +9,19 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "device:create": "tsx --env-file=.env scripts/create-device.ts",
+    "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy"
   },
   "dependencies": {
     "@pothole/shared": "*",
     "@prisma/client": "^6.19.3",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "pino": "^10.4.0",
     "sharp": "^0.35.5",
@@ -25,7 +29,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.20.7",
     "@types/supertest": "^7.2.1",
