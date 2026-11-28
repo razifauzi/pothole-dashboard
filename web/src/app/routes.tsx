@@ -4,12 +4,14 @@ import { LoginPage } from "@/auth/login-page";
 import { AppShell } from "./app-shell";
 import { NotFoundPage } from "./not-found-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
+import { MapPage } from "@/features/map/map-page";
 import { PotholeDetailPage } from "@/features/potholes/pothole-detail-page";
 import { PotholesPage } from "@/features/potholes/potholes-page";
 
 /** ADMIN screens (Plan 5b appends here), rendered inside the shell. Paths are relative, e.g. "dashboard". */
 export const adminRoutes: RouteObject[] = [
   { path: "dashboard", Component: DashboardPage },
+  { path: "map", Component: MapPage },
   { path: "potholes", Component: PotholesPage },
   { path: "potholes/:id", Component: PotholeDetailPage },
 ];
