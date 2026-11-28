@@ -12,12 +12,22 @@ import sharp from "sharp";
 import { hashPassword } from "../auth/password.js";
 import { generateDeviceKey, hashDeviceKey } from "../lib/device-key.js";
 import { ingestReport } from "../ingest/ingest-report.js";
+import type { AiTarget } from "../ai/sampling.js";
+import { ai as aiConfig } from "../config/ai.js";
 import { createZone } from "../portal/geo-zones.js";
 import type { GeoPolygon } from "@pothole/shared";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+/** Same provider/model the server records on queued analyses (AI_PROVIDER / AI_MODEL). */
+function defaultAiTarget(): AiTarget {
+  const provider = (process.env.AI_PROVIDER ?? "none") as keyof typeof aiConfig.defaultModels;
+  return { provider, model: process.env.AI_MODEL ?? aiConfig.defaultModels[provider] ?? "none" };
+}
+
 export interface SeedOptions {
+  /** AI target recorded on queued analyses for demo reports; defaults from AI_PROVIDER/AI_MODEL. */
+  ai?: AiTarget;
   /** If unset, reads SEED_ADMIN_EMAIL or falls back to "admin@agora.my". */
   adminEmail?: string;
   /** If unset, reads SEED_ADMIN_PASSWORD or generates a strong random one. */
@@ -249,6 +259,7 @@ async function seedDemoReports(
   prisma: PrismaClient,
   deviceId: string,
   photoDir: string,
+  aiTarget: AiTarget,
 ): Promise<{ created: number; skipped: boolean }> {
   const existing = await prisma.report.count();
   if (existing > 0) {
@@ -280,7 +291,7 @@ async function seedDemoReports(
         speedKmh: pt.speedKmh,
       },
       accel: { peakG: pt.peakG },
-    }, jpeg);
+    }, jpeg, aiTarget);
     created++;
   }
 
@@ -383,7 +394,7 @@ export async function runSeed(prisma: PrismaClient, opts: SeedOptions = {}): Pro
     const deviceId = deviceIds[0] ?? (await prisma.device.findFirst({ select: { id: true } }))?.id;
     if (!deviceId) throw new Error("No device available for demo reports");
     const photoDir = opts.photoDir ?? process.env.PHOTO_DIR ?? "./data/photos";
-    demoReports = await seedDemoReports(prisma, deviceId, photoDir);
+    demoReports = await seedDemoReports(prisma, deviceId, photoDir, opts.ai ?? defaultAiTarget());
   }
 
   return { zones, users, devices, demoReports };
