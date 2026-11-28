@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ApiErrorBody, BulkTransitionRequest, PotholeListQuery, TransitionRequest } from "./portal-api";
+import {
+  ApiErrorBody,
+  BulkTransitionRequest,
+  CreateUserRequest,
+  GeoPolygon,
+  LiveEvent,
+  PotholeListQuery,
+  TransitionRequest,
+  UpdateUserRequest,
+} from "./portal-api";
 
 const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 
@@ -52,5 +61,44 @@ describe("ApiErrorBody", () => {
   it("parses the error envelope", () => {
     const body = { error: { code: "VALIDATION_ERROR", message: "Invalid", fields: { email: "Required" } } };
     expect(ApiErrorBody.parse(body)).toEqual(body);
+  });
+});
+
+describe("GeoPolygon", () => {
+  it("accepts a closed ring in [lng, lat] order", () => {
+    const ring = [[101.68, 3.13], [101.72, 3.13], [101.72, 3.17], [101.68, 3.13]];
+    expect(GeoPolygon.safeParse({ type: "Polygon", coordinates: [ring] }).success).toBe(true);
+  });
+  it("rejects an open ring", () => {
+    const open = [[101.68, 3.13], [101.72, 3.13], [101.72, 3.17], [101.68, 3.17]];
+    expect(GeoPolygon.safeParse({ type: "Polygon", coordinates: [open] }).success).toBe(false);
+  });
+});
+
+describe("CreateUserRequest", () => {
+  const base = { name: "Ahmad", email: "ahmad@demo.my", password: "secret123" };
+  it("requires a zone for CREW", () => {
+    const r = CreateUserRequest.safeParse({ ...base, role: "CREW" });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.path).toEqual(["zoneId"]);
+  });
+  it("allows ADMIN without a zone", () => {
+    expect(CreateUserRequest.safeParse({ ...base, role: "ADMIN" }).success).toBe(true);
+  });
+  it("rejects short passwords on update", () => {
+    expect(UpdateUserRequest.safeParse({ password: "short" }).success).toBe(false);
+  });
+});
+
+describe("LiveEvent", () => {
+  it("parses a report.created event", () => {
+    const e = LiveEvent.parse({
+      type: "report.created",
+      data: { reportId: ID, potholeId: ID, isNewPothole: true, severityLevel: "HIGH" },
+    });
+    expect(e.type).toBe("report.created");
+  });
+  it("rejects unknown event types", () => {
+    expect(LiveEvent.safeParse({ type: "nope", data: {} }).success).toBe(false);
   });
 });

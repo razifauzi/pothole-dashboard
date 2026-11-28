@@ -234,3 +234,139 @@ export const BulkTransitionResponse = z.object({
   failed: z.array(z.object({ id: Id, code: z.string(), message: z.string() })),
 });
 export type BulkTransitionResponse = z.infer<typeof BulkTransitionResponse>;
+
+// ---------- Audit: GET /potholes/:id/audit → { items } newest first ----------
+export const AuditEvent = z.object({
+  id: Id,
+  actorType: ActorType,
+  actorId: Id.nullable(),
+  actorName: z.string().nullable(),
+  action: AuditAction,
+  oldValue: z.unknown().nullable(),
+  newValue: z.unknown().nullable(),
+  createdAt: Timestamp,
+});
+export type AuditEvent = z.infer<typeof AuditEvent>;
+export const AuditListResponse = z.object({ items: z.array(AuditEvent) });
+export type AuditListResponse = z.infer<typeof AuditListResponse>;
+
+// ---------- Dashboard: GET /stats/dashboard (ADMIN) ----------
+const Count = z.number().int().nonnegative();
+export const DashboardStats = z.object({
+  kpis: z.object({
+    open: Count,
+    newToday: Count,
+    criticalOpen: Count,
+    /** Mean days from firstReportedAt to fixedAt over FIXED potholes; null when none. */
+    avgDaysToFix: z.number().nonnegative().nullable(),
+    /** Open potholes older than slaDays. */
+    overdue: Count,
+    devicesOffline: Count,
+  }),
+  slaDays: z.number().int().positive(),
+  /** Last 30 days including today, oldest first. */
+  reportsPerDay: z.array(z.object({ date: z.iso.date(), count: Count })),
+  openByZone: z.array(z.object({ zoneId: Id.nullable(), zoneName: z.string(), count: Count })),
+  statusBreakdown: z.array(z.object({ status: PotholeStatus, count: Count })),
+  /** Open potholes, highest priority first (max 10). */
+  topPriority: z.array(PotholeSummary),
+  /** Open potholes with aiVerdict NEEDS_REVIEW (max 10). */
+  needsReview: z.array(PotholeSummary),
+  /** Open recurring potholes (max 10). */
+  recurring: z.array(PotholeSummary),
+});
+export type DashboardStats = z.infer<typeof DashboardStats>;
+
+// ---------- Devices (ADMIN): GET|POST /devices, PATCH /devices/:id, POST /devices/:id/rotate-key ----------
+export const Device = z.object({
+  id: Id,
+  name: z.string(),
+  firmwareVersion: z.string().nullable(),
+  lastSeenAt: Timestamp.nullable(),
+  batteryPct: z.number().min(0).max(100).nullable(),
+  active: z.boolean(),
+  /** lastSeenAt within the last 30 minutes. */
+  online: z.boolean(),
+  reports24h: Count,
+  createdAt: Timestamp,
+});
+export type Device = z.infer<typeof Device>;
+export const DeviceListResponse = z.object({ items: z.array(Device) });
+export type DeviceListResponse = z.infer<typeof DeviceListResponse>;
+export const CreateDeviceRequest = z.object({ name: z.string().trim().min(1).max(80) });
+export type CreateDeviceRequest = z.infer<typeof CreateDeviceRequest>;
+export const UpdateDeviceRequest = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  active: z.boolean().optional(),
+});
+export type UpdateDeviceRequest = z.infer<typeof UpdateDeviceRequest>;
+/** POST /devices (201) and POST /devices/:id/rotate-key (200). The plain key is returned only here, once. */
+export const DeviceWithKey = z.object({ device: Device, apiKey: z.string().min(32) });
+export type DeviceWithKey = z.infer<typeof DeviceWithKey>;
+
+// ---------- Geometry (GeoJSON, [lng, lat], SRID 4326) ----------
+const Position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const LinearRing = z
+  .array(Position)
+  .min(4)
+  .refine((ring) => ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1], {
+    message: "Polygon ring must be closed",
+  });
+export const GeoPolygon = z.object({ type: z.literal("Polygon"), coordinates: z.array(LinearRing).min(1) });
+export type GeoPolygon = z.infer<typeof GeoPolygon>;
+
+// ---------- Zones (ADMIN writes): GET|POST /zones, PATCH|DELETE /zones/:id (DELETE → 204) ----------
+export const Zone = z.object({ id: Id, name: z.string(), boundary: GeoPolygon, createdAt: Timestamp });
+export type Zone = z.infer<typeof Zone>;
+export const ZoneListResponse = z.object({ items: z.array(Zone) });
+export type ZoneListResponse = z.infer<typeof ZoneListResponse>;
+export const CreateZoneRequest = z.object({ name: z.string().trim().min(1).max(80), boundary: GeoPolygon });
+export type CreateZoneRequest = z.infer<typeof CreateZoneRequest>;
+export const UpdateZoneRequest = CreateZoneRequest.partial();
+export type UpdateZoneRequest = z.infer<typeof UpdateZoneRequest>;
+
+// ---------- Ignore zones (ADMIN): GET|POST /ignore-zones, PATCH|DELETE /ignore-zones/:id (DELETE → 204) ----------
+export const IgnoreZone = z.object({ id: Id, label: z.string(), area: GeoPolygon, createdById: Id, createdAt: Timestamp });
+export type IgnoreZone = z.infer<typeof IgnoreZone>;
+export const IgnoreZoneListResponse = z.object({ items: z.array(IgnoreZone) });
+export type IgnoreZoneListResponse = z.infer<typeof IgnoreZoneListResponse>;
+export const CreateIgnoreZoneRequest = z.object({ label: z.string().trim().min(1).max(80), area: GeoPolygon });
+export type CreateIgnoreZoneRequest = z.infer<typeof CreateIgnoreZoneRequest>;
+export const UpdateIgnoreZoneRequest = CreateIgnoreZoneRequest.partial();
+export type UpdateIgnoreZoneRequest = z.infer<typeof UpdateIgnoreZoneRequest>;
+
+// ---------- Users (ADMIN): GET|POST /users, PATCH /users/:id ----------
+export const UserListResponse = z.object({ items: z.array(User) });
+export type UserListResponse = z.infer<typeof UserListResponse>;
+const Password = z.string().min(8).max(128);
+export const CreateUserRequest = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    email: z.email(),
+    password: Password,
+    role: Role,
+    zoneId: Id.nullable().optional(),
+  })
+  .refine((v) => v.role !== "CREW" || !!v.zoneId, { message: "Crew members need a zone", path: ["zoneId"] });
+export type CreateUserRequest = z.infer<typeof CreateUserRequest>;
+/** `password` resets the password. The server rejects a CREW left without a zone (VALIDATION_ERROR on zoneId) and duplicate emails (409 CONFLICT). */
+export const UpdateUserRequest = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  role: Role.optional(),
+  zoneId: Id.nullable().optional(),
+  active: z.boolean().optional(),
+  password: Password.optional(),
+});
+export type UpdateUserRequest = z.infer<typeof UpdateUserRequest>;
+
+// ---------- Realtime: GET /events (SSE). Wire format: `event: <type>` + `data: <JSON of data>` ----------
+export const LIVE_EVENT_TYPES = ["report.created", "pothole.updated", "ai.analyzed"] as const;
+export const LiveEvent = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("report.created"),
+    data: z.object({ reportId: Id, potholeId: Id, isNewPothole: z.boolean(), severityLevel: SeverityLevel }),
+  }),
+  z.object({ type: z.literal("pothole.updated"), data: z.object({ potholeId: Id, status: PotholeStatus }) }),
+  z.object({ type: z.literal("ai.analyzed"), data: z.object({ potholeId: Id, reportId: Id, aiVerdict: AiVerdict }) }),
+]);
+export type LiveEvent = z.infer<typeof LiveEvent>;
