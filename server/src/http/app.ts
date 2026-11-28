@@ -9,6 +9,7 @@ import { deviceRouter } from "./routes/device";
 import { healthRouter } from "./routes/health";
 import { photosRouter } from "./routes/photos";
 import { potholesRouter } from "./routes/potholes";
+import { statsRouter } from "./routes/stats";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -41,6 +42,7 @@ export function createApp(deps: AppDeps) {
 
   app.use("/api/v1/potholes", potholesRouter(deps));
   app.use("/api/v1/photos", photosRouter(deps));
+  app.use("/api/v1/stats", statsRouter(deps));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
