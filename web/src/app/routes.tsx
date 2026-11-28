@@ -1,0 +1,29 @@
+import type { RouteObject } from "react-router";
+import { HomeRedirect, RequireAuth, RequireRole } from "@/auth/guards";
+import { LoginPage } from "@/auth/login-page";
+import { AppShell } from "./app-shell";
+import { NotFoundPage } from "./not-found-page";
+
+/** ADMIN screens (Plan 5b appends here), rendered inside the shell. Paths are relative, e.g. "dashboard". */
+export const adminRoutes: RouteObject[] = [];
+
+/** CREW screens (Plan 5b appends here). */
+export const crewRoutes: RouteObject[] = [];
+
+export const routes: RouteObject[] = [
+  { path: "/login", Component: LoginPage },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, Component: HomeRedirect },
+          { element: <RequireRole role="ADMIN" />, children: adminRoutes },
+          { element: <RequireRole role="CREW" />, children: crewRoutes },
+          { path: "*", Component: NotFoundPage },
+        ],
+      },
+    ],
+  },
+];

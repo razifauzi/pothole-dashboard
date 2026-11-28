@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // jsdom workers start slowly on Windows; one fork per core times out worker startup.
+    maxWorkers: 4,
   },
 });
