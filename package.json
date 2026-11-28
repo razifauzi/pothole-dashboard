@@ -5,7 +5,8 @@
   "workspaces": [
     "shared",
     "server",
-    "simulator"
+    "simulator",
+    "web"
   ],
   "engines": {
     "node": ">=22"
