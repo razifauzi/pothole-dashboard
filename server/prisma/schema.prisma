@@ -1,0 +1,214 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum Role {
+  ADMIN
+  CREW
+}
+
+enum PotholeStatus {
+  NEW
+  VERIFIED
+  ASSIGNED
+  IN_REPAIR
+  FIXED
+  REJECTED
+}
+
+enum RejectionReason {
+  SPEED_BUMP
+  MANHOLE
+  DUPLICATE
+  NOT_POTHOLE
+  OTHER
+}
+
+enum SeverityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AiVerdict {
+  PENDING
+  CONFIRMED
+  SUSPECTED_FALSE
+  NEEDS_REVIEW
+  UNAVAILABLE
+}
+
+enum TriggerType {
+  ACCEL_SPIKE
+  MANUAL
+  VISION
+}
+
+enum MeasurementMethod {
+  ULTRASONIC
+  TOF
+  VISION
+  ACCEL_ESTIMATE
+  MANUAL
+}
+
+enum ActorType {
+  USER
+  DEVICE
+  SYSTEM
+  AI
+}
+
+enum AuditAction {
+  CREATED
+  REPORT_ADDED
+  STATUS_CHANGED
+  ASSIGNED
+  UNASSIGNED
+  NOTE_ADDED
+  AI_ANALYZED
+  REOPENED
+}
+
+model User {
+  id                 String       @id @default(uuid())
+  name               String
+  email              String       @unique
+  passwordHash       String
+  role               Role
+  zoneId             String?
+  zone               Zone?        @relation(fields: [zoneId], references: [id])
+  active             Boolean      @default(true)
+  assignedPotholes   Pothole[]
+  createdIgnoreZones IgnoreZone[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model Zone {
+  id        String                               @id @default(uuid())
+  name      String
+  boundary  Unsupported("geometry(Polygon,4326)")
+  users     User[]
+  potholes  Pothole[]
+  createdAt DateTime                             @default(now())
+  updatedAt DateTime                             @updatedAt
+}
+
+model IgnoreZone {
+  id          String                               @id @default(uuid())
+  label       String
+  area        Unsupported("geometry(Polygon,4326)")
+  createdById String?
+  createdBy   User?                                @relation(fields: [createdById], references: [id])
+  createdAt   DateTime                             @default(now())
+  updatedAt   DateTime                             @updatedAt
+}
+
+model Device {
+  id              String    @id @default(uuid())
+  name            String
+  apiKeyHash      String    @unique
+  firmwareVersion String?
+  lastSeenAt      DateTime?
+  batteryPct      Float?
+  active          Boolean   @default(true)
+  reports         Report[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Pothole {
+  id                    String           @id @default(uuid())
+  lat                   Float
+  lng                   Float
+  zoneId                String?
+  zone                  Zone?            @relation(fields: [zoneId], references: [id])
+  address               String?
+  status                PotholeStatus    @default(NEW)
+  rejectionReason       RejectionReason?
+  severityLevel         SeverityLevel    @default(LOW)
+  headingDeg            Float?
+  lengthCm              Float?
+  widthCm               Float?
+  depthCm               Float?
+  areaCm2               Float?
+  measurementConfidence Float?
+  reportCount           Int              @default(0)
+  priorityScore         Float            @default(0)
+  aiVerdict             AiVerdict        @default(PENDING)
+  assignedToId          String?
+  assignedTo            User?            @relation(fields: [assignedToId], references: [id])
+  previousPotholeId     String?
+  previousPothole       Pothole?         @relation("Recurrence", fields: [previousPotholeId], references: [id])
+  recurrences           Pothole[]        @relation("Recurrence")
+  isRecurring           Boolean          @default(false)
+  firstReportedAt       DateTime
+  lastReportedAt        DateTime
+  verifiedAt            DateTime?
+  assignedAt            DateTime?
+  fixedAt               DateTime?
+  reports               Report[]
+  auditEvents           AuditEvent[]
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([status])
+  @@index([priorityScore])
+}
+
+model Report {
+  id                    String             @id @default(uuid())
+  clientReportId        String
+  deviceId              String
+  device                Device             @relation(fields: [deviceId], references: [id])
+  potholeId             String?
+  pothole               Pothole?           @relation(fields: [potholeId], references: [id])
+  capturedAt            DateTime
+  receivedAt            DateTime           @default(now())
+  lat                   Float
+  lng                   Float
+  gpsAccuracyM          Float?
+  headingDeg            Float?
+  speedKmh              Float?
+  lowConfidenceLocation Boolean            @default(false)
+  trigger               TriggerType
+  peakG                 Float?
+  severityScore         Float
+  severityLevel         SeverityLevel
+  lengthCm              Float?
+  widthCm               Float?
+  depthCm               Float?
+  areaCm2               Float?
+  measurementMethod     MeasurementMethod?
+  measurementConfidence Float?
+  photoPath             String
+  thumbPath             String
+  suppressed            Boolean            @default(false)
+  createdAt             DateTime           @default(now())
+
+  @@unique([deviceId, clientReportId])
+  @@index([potholeId])
+}
+
+model AuditEvent {
+  id        String      @id @default(uuid())
+  potholeId String
+  pothole   Pothole     @relation(fields: [potholeId], references: [id], onDelete: Cascade)
+  actorType ActorType
+  actorId   String?
+  action    AuditAction
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime    @default(now())
+
+  @@index([potholeId, createdAt])
+}

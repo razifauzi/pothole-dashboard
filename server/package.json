@@ -8,15 +8,19 @@
     "start": "prisma migrate deploy && tsx src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc -p .",
-    "device:create": "tsx --env-file=.env scripts/create-device.ts"
+    "device:create": "tsx --env-file=.env scripts/create-device.ts",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate deploy"
   },
   "dependencies": {
     "@pothole/shared": "*",
+    "@prisma/client": "^6.19.3",
     "pino": "^10.4.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7"
+    "@types/node": "^22.20.7",
+    "prisma": "^6.19.3"
   }
 }
