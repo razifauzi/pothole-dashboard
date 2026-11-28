@@ -1,5 +1,8 @@
-import type { MeasurementMethod, Prisma, SeverityLevel, TriggerType } from "@prisma/client";
+import type { MeasurementMethod, Pothole, Prisma, SeverityLevel, TriggerType } from "@prisma/client";
+import { grouping } from "../config/scoring";
+import { headingDiff, neighbourhoodCells } from "../domain/geo";
 import { computePriority } from "../domain/priority";
+import { maxSeverity } from "../domain/severity";
 
 type Tx = Prisma.TransactionClient;
 
@@ -39,9 +42,37 @@ function measurementScore(r: ReportInput): number | null {
   return has ? (r.measurementConfidence ?? 0) : null;
 }
 
-export async function placeReport(tx: Tx, r: ReportInput): Promise<PlaceResult> {
+/** Serialises writers near this point for the rest of the transaction. */
+async function lockNeighbourhood(tx: Tx, r: ReportInput): Promise<void> {
+  for (const [a, b] of neighbourhoodCells(r.lat, r.lng, grouping.lockCellM)) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${a}::int, ${b}::int)`;
+  }
+}
+
+async function findMatchingPotholeId(tx: Tx, r: ReportInput): Promise<string | null> {
+  const candidates = await tx.$queryRaw<{ id: string; headingDeg: number | null }[]>`
+    SELECT id, "headingDeg"
+    FROM "Pothole"
+    WHERE status NOT IN ('FIXED', 'REJECTED')
+      AND ST_DWithin(
+        ST_MakePoint(lng, lat)::geography,
+        ST_MakePoint(${r.lng}::float8, ${r.lat}::float8)::geography,
+        ${grouping.radiusM}::float8)
+    ORDER BY ST_Distance(
+      ST_MakePoint(lng, lat)::geography,
+      ST_MakePoint(${r.lng}::float8, ${r.lat}::float8)::geography)`;
+  const match = candidates.find(
+    (p) =>
+      p.headingDeg == null ||
+      r.headingDeg == null ||
+      headingDiff(p.headingDeg, r.headingDeg) <= grouping.maxHeadingDiffDeg,
+  );
+  return match?.id ?? null;
+}
+
+async function createPothole(tx: Tx, r: ReportInput): Promise<Pothole> {
   const score = measurementScore(r);
-  const pothole = await tx.pothole.create({
+  return tx.pothole.create({
     data: {
       lat: r.lat,
       lng: r.lng,
@@ -62,15 +93,50 @@ export async function placeReport(tx: Tx, r: ReportInput): Promise<PlaceResult> 
       }),
     },
   });
+}
+
+async function mergeIntoPothole(tx: Tx, potholeId: string, r: ReportInput): Promise<Pothole> {
+  const p = await tx.pothole.findUniqueOrThrow({ where: { id: potholeId } });
+  const score = measurementScore(r);
+  const adopt = score !== null && (p.measurementConfidence == null || score > p.measurementConfidence);
+
+  const reportCount = p.reportCount + 1;
+  const severityLevel = maxSeverity(p.severityLevel, r.severityLevel);
+  const firstReportedAt = r.capturedAt < p.firstReportedAt ? r.capturedAt : p.firstReportedAt;
+  const lastReportedAt = r.capturedAt > p.lastReportedAt ? r.capturedAt : p.lastReportedAt;
+  const areaCm2 = adopt ? r.areaCm2 : p.areaCm2;
+
+  return tx.pothole.update({
+    where: { id: potholeId },
+    data: {
+      reportCount,
+      severityLevel,
+      firstReportedAt,
+      lastReportedAt,
+      headingDeg: r.headingDeg ?? p.headingDeg,
+      ...(adopt
+        ? { lengthCm: r.lengthCm, widthCm: r.widthCm, depthCm: r.depthCm, areaCm2: r.areaCm2, measurementConfidence: score }
+        : {}),
+      priorityScore: computePriority({ severityLevel, reportCount, areaCm2, firstReportedAt, aiVerdict: p.aiVerdict }),
+    },
+  });
+}
+
+export async function placeReport(tx: Tx, r: ReportInput): Promise<PlaceResult> {
+  await lockNeighbourhood(tx, r);
+  const matchId = r.lowConfidenceLocation ? null : await findMatchingPotholeId(tx, r);
+  const isNewPothole = matchId === null;
+  const pothole = matchId === null ? await createPothole(tx, r) : await mergeIntoPothole(tx, matchId, r);
+
   const report = await tx.report.create({ data: { ...r, potholeId: pothole.id }, select: { id: true } });
   await tx.auditEvent.create({
     data: {
       potholeId: pothole.id,
       actorType: "DEVICE",
       actorId: r.deviceId,
-      action: "CREATED",
+      action: isNewPothole ? "CREATED" : "REPORT_ADDED",
       newValue: { reportId: report.id, reportCount: pothole.reportCount },
     },
   });
-  return { reportId: report.id, potholeId: pothole.id, isNewPothole: true };
+  return { reportId: report.id, potholeId: pothole.id, isNewPothole };
 }
