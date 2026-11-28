@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const TriggerType = z.enum(["ACCEL_SPIKE", "MANUAL", "VISION"]);
 export const MeasurementMethod = z.enum(["ULTRASONIC", "TOF", "VISION", "ACCEL_ESTIMATE", "MANUAL"]);
+export type TriggerType = z.infer<typeof TriggerType>;
+export type MeasurementMethod = z.infer<typeof MeasurementMethod>;
 
 export const DeviceReportData = z.object({
   clientReportId: z.uuid(),
