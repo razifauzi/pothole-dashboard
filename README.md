@@ -51,6 +51,35 @@ read -rs PW && printf '%s\n' "$PW" | npm run user:create -w @pothole/server -- -
 ```
 In a container, run `npm run user:create -- --email … --name … --role ADMIN` from the server directory (it reads the container environment; `.env` is optional).
 
+## Seed initial data
+
+Idempotent — safe to run repeatedly; existing records are reported as "exists" and left untouched.
+
+```bash
+# Minimal: creates 4 KL zones, 1 admin + 4 crew users, 1 device "Car 1".
+# Generated passwords and the device API key are printed once — store them immediately.
+npm run seed -w @pothole/server
+
+# With explicit credentials (nothing is printed for provided passwords):
+SEED_ADMIN_EMAIL=admin@agora.my \
+SEED_ADMIN_PASSWORD=<strong-password> \
+SEED_CREW_PASSWORD=<strong-password> \
+SEED_DEVICES="Car 1,Car 2" \
+  npm run seed -w @pothole/server
+
+# With a demo dataset (~30 reports with varied statuses for a live-looking map):
+npm run seed -w @pothole/server -- --demo
+```
+
+**Environment variables** (all optional):
+
+| Variable | Default | Description |
+|---|---|---|
+| `SEED_ADMIN_EMAIL` | `admin@agora.my` | Email for the ADMIN user |
+| `SEED_ADMIN_PASSWORD` | _(auto-generated)_ | Admin password; printed once if unset |
+| `SEED_CREW_PASSWORD` | _(auto-generated per user)_ | Shared crew password; each user's password is printed once if unset |
+| `SEED_DEVICES` | `Car 1` | Comma-separated device names to register |
+
 ## Deployment
 Production runs on Dokploy from `main`: one Docker image (`Dockerfile`) started by `docker-compose.yml`, served at
 https://agora-hack.razifauzi.com. Full runbook (database options, environment, domain/Cloudflare, devices,
