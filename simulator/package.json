@@ -1,0 +1,16 @@
+{
+  "name": "@pothole/simulator",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "sim": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pothole/shared": "*",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {}
+}

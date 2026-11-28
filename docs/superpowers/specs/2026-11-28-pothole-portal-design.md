@@ -258,7 +258,7 @@ Realtime: SSE updates map/list/dashboard and shows a toast on new reports; falls
 ## 12. Simulator
 
 `npm run sim -- --devices 3 --reports 50 --center 3.139,101.687 --radius 2km --interval 2s [--false-rate 0.15] [--retry-dup] [--offline-burst]`
-- Seeds N true pothole locations; simulates vehicle passes producing reports with GPS noise (σ ≈ 5 m), varied speed/heading, consistent g-spike.
+- Seeds N true pothole locations; simulates vehicle passes producing reports with GPS noise (σ ≈ 3 m per axis), varied speed/heading, consistent g-spike.
 - ~15 % false triggers using speed-bump/manhole photos.
 - `--retry-dup` resends same `clientReportId`; `--offline-burst` sends backdated queued reports.
 - Uses the real device API; sample photos (openly licensed, attribution in `simulator/photos/ATTRIBUTION.md`).
