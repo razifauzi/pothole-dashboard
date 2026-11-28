@@ -64,7 +64,10 @@ export function buildPasses(
     const speedFactor = Math.min(Math.max(30 / Math.max(speedKmh, 1), 0.5), 2.0);
     const peakG = (pothole.baseSeverityG / speedFactor) * (0.9 + prng() * 0.2); // ±10% noise
 
-    // capturedAt: recent time (last 30 minutes)
+    // capturedAt: recent time (last 30 minutes).
+    // Note: `now` is captured from Date.now() outside the loop, so capturedAt is NOT
+    // deterministic across runs even with the same --seed. IDs, positions and severities
+    // are deterministic; timestamps are intentionally wall-clock relative.
     const capturedAt = new Date(now - Math.floor(prng() * 30 * 60 * 1000));
 
     // Measurements: ~30% of true-pothole passes include sensor measurements

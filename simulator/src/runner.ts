@@ -1,7 +1,7 @@
 import type { SimConfig, VehiclePass, ReportOutcome, SimSummary } from './types';
-import { mulberry32 } from './prng';
+import { mulberry32, uuidv4FromPrng } from './prng';
 import { seedPotholes, buildPasses } from './scenario';
-import { buildReportPayload, buildHeartbeatPayload } from './payload';
+import { buildReportPayload } from './payload';
 import { generatePhoto } from './photos';
 import { sendReport } from './http-client';
 
@@ -32,13 +32,20 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
   // 2. Build base passes
   let passes = buildPasses(potholes, config.keys, config.totalReports, config.falseRate, rng);
 
-  // 3. --offline-burst: take ~20% of passes, backdate capturedAt by 1–24 h, prepend as burst
+  // 3. --offline-burst: generate fresh backdated passes (1–24 h ago) and prepend as burst.
+  // Fresh clientReportIds are used so the server treats them as new queued reports, not duplicates.
+  const burstIds = new Set<string>();
   if (config.offlineBurst) {
     const burstCount = Math.max(1, Math.ceil(config.totalReports * 0.2));
-    const burstPasses: VehiclePass[] = passes.slice(0, burstCount).map(p => ({
-      ...p,
-      capturedAt: new Date(p.capturedAt.getTime() - (3600 + Math.floor(rng() * 82800)) * 1000),
-    }));
+    const burstPasses: VehiclePass[] = passes.slice(0, burstCount).map(p => {
+      const id = uuidv4FromPrng(rng);
+      burstIds.add(id);
+      return {
+        ...p,
+        clientReportId: id,
+        capturedAt: new Date(p.capturedAt.getTime() - (3600 + Math.floor(rng() * 82800)) * 1000),
+      };
+    });
     passes = [...burstPasses, ...passes];
   }
 
@@ -72,7 +79,10 @@ export async function runSimulation(config: SimConfig): Promise<SimSummary> {
     const outcome = await sendReport(config.url, pass.deviceKey, data as Record<string, unknown>, photo);
     outcomes.push(outcome);
     printOutcome(outcome);
-    await sleep(config.intervalMs);
+    // Burst passes are sent quickly (no interval delay); live passes respect intervalMs.
+    if (!burstIds.has(pass.clientReportId)) {
+      await sleep(config.intervalMs);
+    }
   }
 
   const summary: SimSummary = {

@@ -76,11 +76,11 @@ describe('buildPasses', () => {
     }
   });
 
-  it('heading for a pass is either roadHeading or roadHeading+180 (±20°)', () => {
+  it('headingDeg for every pass is in [0, 360)', () => {
     const potholes = seedPotholes({ lat: 3.0, lng: 101.0 }, 1000, 3, rng());
     const passes = buildPasses(potholes, ['k1'], 30, 0, rng());
-    // Build a map of each pothole's roadHeading
-    // We can't directly cross-reference pass→pothole here, but all headings must be in [0,360)
+    // We cannot cross-reference pass→pothole directly here, so we verify the range invariant.
+    // The property "heading is roadHeading or roadHeading+180 (±20°)" is exercised indirectly.
     for (const p of passes) {
       expect(p.headingDeg).toBeGreaterThanOrEqual(0);
       expect(p.headingDeg).toBeLessThan(360);

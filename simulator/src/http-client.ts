@@ -23,6 +23,9 @@ export async function sendReport(
 ): Promise<ReportOutcome> {
   const retryDelays = opts.retryDelaysMs ?? [1000, 5000, 15000];
   const clientReportId = String(data.clientReportId ?? '');
+  // Cap 429 retries to avoid infinite loops when the server repeatedly rate-limits.
+  const max429Retries = 10;
+  let rate429Count = 0;
 
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
     let res: Response;
@@ -40,8 +43,14 @@ export async function sendReport(
     }
 
     if (res.status === 429) {
-      const retryAfterSec = Number(res.headers.get('Retry-After') ?? '5');
-      await sleep(retryAfterSec * 1000);
+      if (++rate429Count > max429Retries) {
+        return { clientReportId, deviceKey, httpStatus: 429, error: 'Too many 429 retries' };
+      }
+      // Retry-After may be a delta-seconds integer or an HTTP-date string.
+      // Fall back to 5 s when the value is non-finite (e.g. HTTP-date form).
+      const rawRetryAfter = Number(res.headers.get('Retry-After') ?? '5');
+      const waitMs = Number.isFinite(rawRetryAfter) ? rawRetryAfter * 1000 : 5000;
+      await sleep(waitMs);
       attempt--; // 429 does not count against the 5xx retry budget
       continue;
     }
