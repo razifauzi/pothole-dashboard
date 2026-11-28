@@ -128,3 +128,25 @@
     @apply font-sans;
     }
 }
+
+/* Map markers (features/map/marker-icon.ts) */
+.pothole-marker {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+.pothole-marker--circle {
+  border-radius: 9999px;
+}
+.pothole-marker--square {
+  border-radius: 3px;
+}
+.pothole-marker--diamond {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.85);
+}
+.pothole-marker--closed {
+  opacity: 0.55;
+}
