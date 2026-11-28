@@ -70,12 +70,47 @@ async function findMatchingPotholeId(tx: Tx, r: ReportInput): Promise<string | n
   return match?.id ?? null;
 }
 
+async function insideIgnoreZone(tx: Tx, r: ReportInput): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "IgnoreZone"
+    WHERE ST_Contains(area, ST_SetSRID(ST_MakePoint(${r.lng}::float8, ${r.lat}::float8), 4326))
+    LIMIT 1`;
+  return rows.length > 0;
+}
+
+async function findZoneId(tx: Tx, r: ReportInput): Promise<string | null> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Zone"
+    WHERE ST_Contains(boundary, ST_SetSRID(ST_MakePoint(${r.lng}::float8, ${r.lat}::float8), 4326))
+    LIMIT 1`;
+  return rows[0]?.id ?? null;
+}
+
+async function findRecentlyFixedId(tx: Tx, r: ReportInput): Promise<string | null> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Pothole"
+    WHERE status = 'FIXED'
+      AND "fixedAt" >= now() - make_interval(days => ${grouping.recurringWindowDays}::int)
+      AND ST_DWithin(
+        ST_MakePoint(lng, lat)::geography,
+        ST_MakePoint(${r.lng}::float8, ${r.lat}::float8)::geography,
+        ${grouping.radiusM}::float8)
+    ORDER BY "fixedAt" DESC
+    LIMIT 1`;
+  return rows[0]?.id ?? null;
+}
+
 async function createPothole(tx: Tx, r: ReportInput): Promise<Pothole> {
   const score = measurementScore(r);
+  const zoneId = await findZoneId(tx, r);
+  const previousPotholeId = await findRecentlyFixedId(tx, r);
   return tx.pothole.create({
     data: {
       lat: r.lat,
       lng: r.lng,
+      zoneId,
+      previousPotholeId,
+      isRecurring: previousPotholeId !== null,
       headingDeg: r.headingDeg,
       severityLevel: r.severityLevel,
       ...(score !== null
@@ -123,6 +158,10 @@ async function mergeIntoPothole(tx: Tx, potholeId: string, r: ReportInput): Prom
 }
 
 export async function placeReport(tx: Tx, r: ReportInput): Promise<PlaceResult> {
+  if (await insideIgnoreZone(tx, r)) {
+    const report = await tx.report.create({ data: { ...r, suppressed: true }, select: { id: true } });
+    return { reportId: report.id, potholeId: null, isNewPothole: false };
+  }
   await lockNeighbourhood(tx, r);
   const matchId = r.lowConfidenceLocation ? null : await findMatchingPotholeId(tx, r);
   const isNewPothole = matchId === null;
