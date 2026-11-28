@@ -22,7 +22,10 @@ const { values } = parseArgs({ options: { demo: { type: "boolean", default: fals
 const prisma = new PrismaClient();
 
 try {
-  const result = await runSeed(prisma, { demo: values.demo ?? false });
+  const result = await runSeed(prisma, {
+    demo: values.demo ?? false,
+    photoDir: process.env.PHOTO_DIR ?? "./data/photos",
+  });
 
   // ── Print summary table ──────────────────────────────────────────────────
   const secrets: { kind: string; name: string; secret: string }[] = [];

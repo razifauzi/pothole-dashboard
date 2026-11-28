@@ -6,9 +6,7 @@
  */
 
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdir } from "node:fs/promises";
 import type { PrismaClient } from "@prisma/client";
 import sharp from "sharp";
 import { hashPassword } from "../auth/password.js";
@@ -30,6 +28,12 @@ export interface SeedOptions {
   devices?: string;
   /** Insert ~30 sample reports across zones. No-op when any Report already exists. */
   demo?: boolean;
+  /**
+   * Directory where demo report photos are written (and permanently stored so the
+   * portal can serve them later).  Defaults to process.env.PHOTO_DIR ?? "./data/photos".
+   * Required when demo is true; ignored otherwise.
+   */
+  photoDir?: string;
 }
 
 export interface SeedCreated {
@@ -244,43 +248,46 @@ function demoPoints(): DemoPoint[] {
 async function seedDemoReports(
   prisma: PrismaClient,
   deviceId: string,
+  photoDir: string,
 ): Promise<{ created: number; skipped: boolean }> {
   const existing = await prisma.report.count();
   if (existing > 0) {
     return { created: 0, skipped: true };
   }
 
-  const photoDir = await mkdtemp(join(tmpdir(), "seed-photos-"));
-  try {
-    const jpeg = await makeJpeg();
-    const points = demoPoints();
-    let created = 0;
+  // Ensure the photo directory exists (ingestReport creates per-report subdirs itself,
+  // but the root must be present).
+  await mkdir(photoDir, { recursive: true });
 
-    for (const pt of points) {
-      const clientReportId = randomUUID();
-      await ingestReport(prisma, photoDir, deviceId, {
-        clientReportId,
-        capturedAt: new Date(Date.now() - Math.random() * 7 * 86_400_000).toISOString(),
-        trigger: "ACCEL_SPIKE",
-        gps: {
-          lat: pt.lat,
-          lng: pt.lng,
-          accuracyM: 4 + Math.random() * 4,
-          headingDeg: Math.floor(Math.random() * 360),
-          speedKmh: pt.speedKmh,
-        },
-        accel: { peakG: pt.peakG },
-      }, jpeg);
-      created++;
-    }
+  // The source JPEG lives in memory — it is never written to disk as a "source" file.
+  // ingestReport re-encodes it and writes the result under photoDir, where it stays
+  // permanently so the portal can serve it.
+  const jpeg = await makeJpeg();
+  const points = demoPoints();
+  let created = 0;
 
-    // Apply varied statuses so the dashboard/map looks alive
-    await applyDemoStatuses(prisma);
-
-    return { created, skipped: false };
-  } finally {
-    await rm(photoDir, { recursive: true, force: true });
+  for (const pt of points) {
+    const clientReportId = randomUUID();
+    await ingestReport(prisma, photoDir, deviceId, {
+      clientReportId,
+      capturedAt: new Date(Date.now() - Math.random() * 7 * 86_400_000).toISOString(),
+      trigger: "ACCEL_SPIKE",
+      gps: {
+        lat: pt.lat,
+        lng: pt.lng,
+        accuracyM: 4 + Math.random() * 4,
+        headingDeg: Math.floor(Math.random() * 360),
+        speedKmh: pt.speedKmh,
+      },
+      accel: { peakG: pt.peakG },
+    }, jpeg);
+    created++;
   }
+
+  // Apply varied statuses so the dashboard/map looks alive
+  await applyDemoStatuses(prisma);
+
+  return { created, skipped: false };
 }
 
 /** Give some potholes varied statuses with timestamps. */
@@ -375,7 +382,8 @@ export async function runSeed(prisma: PrismaClient, opts: SeedOptions = {}): Pro
     // Pick the first available device id for ingest
     const deviceId = deviceIds[0] ?? (await prisma.device.findFirst({ select: { id: true } }))?.id;
     if (!deviceId) throw new Error("No device available for demo reports");
-    demoReports = await seedDemoReports(prisma, deviceId);
+    const photoDir = opts.photoDir ?? process.env.PHOTO_DIR ?? "./data/photos";
+    demoReports = await seedDemoReports(prisma, deviceId, photoDir);
   }
 
   return { zones, users, devices, demoReports };

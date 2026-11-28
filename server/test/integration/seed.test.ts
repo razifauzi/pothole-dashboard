@@ -1,4 +1,7 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { verifyPassword } from "../../src/auth/password";
 import { runSeed, type SeedOptions } from "../../src/seed/run-seed";
 import { prisma } from "../helpers/db";
@@ -6,7 +9,17 @@ import { prisma } from "../helpers/db";
 // Idempotency is the key invariant — these tests run against the test DB
 // which is TRUNCATED before each test by setup.ts.
 
+let photoDir: string;
+
 describe("runSeed", { timeout: 60_000 }, () => {
+  beforeEach(async () => {
+    photoDir = await mkdtemp(join(tmpdir(), "seed-test-photos-"));
+  });
+
+  afterEach(async () => {
+    await rm(photoDir, { recursive: true, force: true });
+  });
+
   it("first run: creates 4 zones, 5 users (1 admin + 4 crew), N devices", async () => {
     const opts: SeedOptions = {
       adminEmail: "admin@agora.my",
@@ -115,12 +128,13 @@ describe("runSeed", { timeout: 60_000 }, () => {
     expect(device.apiKeyHash).toBe(hashDeviceKey(key1));
   });
 
-  it("--demo: creates reports/potholes with mixed statuses", async () => {
+  it("--demo: creates reports/potholes with mixed statuses and photo files persist on disk", async () => {
     await runSeed(prisma, {
       adminPassword: "pw",
       crewPassword: "pw",
       devices: "Demo Car",
       demo: true,
+      photoDir,
     });
 
     const reportCount = await prisma.report.count();
@@ -130,13 +144,34 @@ describe("runSeed", { timeout: 60_000 }, () => {
     const statusMap = Object.fromEntries(statuses.map((s) => [s.status, s._count]));
     // At least 2 distinct statuses (some NEW + at least one of VERIFIED/ASSIGNED/IN_REPAIR/FIXED)
     expect(Object.keys(statusMap).length).toBeGreaterThanOrEqual(2);
+
+    // Every report's photoPath and thumbPath must exist on disk under photoDir
+    const reports = await prisma.report.findMany({ select: { photoPath: true, thumbPath: true } });
+    for (const r of reports) {
+      const photoStat = await stat(join(photoDir, r.photoPath));
+      expect(photoStat.isFile()).toBe(true);
+      const thumbStat = await stat(join(photoDir, r.thumbPath));
+      expect(thumbStat.isFile()).toBe(true);
+    }
   });
 
   it("--demo: skipped on second run when reports already exist", async () => {
-    await runSeed(prisma, { adminPassword: "pw", crewPassword: "pw", devices: "Skip Car", demo: true });
+    await runSeed(prisma, {
+      adminPassword: "pw",
+      crewPassword: "pw",
+      devices: "Skip Car",
+      demo: true,
+      photoDir,
+    });
     const countAfterFirst = await prisma.report.count();
 
-    const result2 = await runSeed(prisma, { adminPassword: "pw", crewPassword: "pw", devices: "Skip Car", demo: true });
+    const result2 = await runSeed(prisma, {
+      adminPassword: "pw",
+      crewPassword: "pw",
+      devices: "Skip Car",
+      demo: true,
+      photoDir,
+    });
     expect(result2.demoReports.skipped).toBe(true);
     expect(result2.demoReports.created).toBe(0);
     expect(await prisma.report.count()).toBe(countAfterFirst);
