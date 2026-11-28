@@ -8,6 +8,7 @@ import { MapPage } from "@/features/map/map-page";
 import { PotholeDetailPage } from "@/features/potholes/pothole-detail-page";
 import { PotholesPage } from "@/features/potholes/potholes-page";
 import { DevicesPage } from "@/features/devices/devices-page";
+import { ZonesPage } from "@/features/zones/zones-page";
 
 /** ADMIN screens (Plan 5b appends here), rendered inside the shell. Paths are relative, e.g. "dashboard". */
 export const adminRoutes: RouteObject[] = [
@@ -16,6 +17,7 @@ export const adminRoutes: RouteObject[] = [
   { path: "potholes", Component: PotholesPage },
   { path: "potholes/:id", Component: PotholeDetailPage },
   { path: "devices", Component: DevicesPage },
+  { path: "zones", Component: ZonesPage },
 ];
 
 /** CREW screens (Plan 5b appends here). */
