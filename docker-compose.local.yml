@@ -1,0 +1,11 @@
+# Local verification only (Dokploy never reads this file):
+#   docker compose -p pothole-local -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
+# Publishes the app on host port 3100 and replaces Dokploy's external network with a local one.
+services:
+  app:
+    ports:
+      - "3100:3000"
+
+networks:
+  dokploy-network:
+    external: false

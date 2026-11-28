@@ -18,11 +18,14 @@ const app = createApp({
   timezone: env.TIMEZONE,
   events,
   webDistDir: env.WEB_DIST_DIR,
+  trustProxy: env.TRUST_PROXY,
 });
 
 const server = app.listen(env.PORT, () => logger.info(`API listening on http://localhost:${env.PORT}`));
 
 function shutdown() {
+  // Force exit if open connections keep server.close() from finishing (Docker stop must not hang).
+  setTimeout(() => process.exit(1), 10_000).unref();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

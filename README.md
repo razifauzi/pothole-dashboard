@@ -50,3 +50,15 @@ npm run user:create -w @pothole/server -- --email admin@example.my --name "Admin
 read -rs PW && printf '%s\n' "$PW" | npm run user:create -w @pothole/server -- --email admin@example.my --name "Admin" --role ADMIN; unset PW
 ```
 In a container, run `npm run user:create -- --email … --name … --role ADMIN` from the server directory (it reads the container environment; `.env` is optional).
+
+## Deployment
+Production runs on Dokploy from `main`: one Docker image (`Dockerfile`) started by `docker-compose.yml`, served at
+https://agora-hack.razifauzi.com. Full runbook (database options, environment, domain/Cloudflare, devices,
+smoke test, backups, rollback): `docs/deploy/dokploy.md`. Variables: `.env.production.example` (placeholders only).
+
+Local check of the production image (host port 3100):
+```bash
+docker compose -p pothole-local -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
+curl -s localhost:3100/api/health
+```
+(Needs a root `.env` with `COMPOSE_PROFILES=bundled`, `POSTGRES_PASSWORD` and a matching `DATABASE_URL` pointing at `pothole-db`; see Plan 6 Task 4.)

@@ -34,11 +34,13 @@ export interface AppDeps {
   events: EventBus;
   /** Built web SPA directory to serve (production). Undefined = API only. */
   webDistDir?: string;
+  /** Express "trust proxy" setting; defaults to 1 hop (Traefik). */
+  trustProxy?: boolean | number | string;
 }
 
 export function createApp(deps: AppDeps) {
   const app = express();
-  app.set("trust proxy", 1);
+  app.set("trust proxy", deps.trustProxy ?? 1);
   app.use(
     helmet({
       contentSecurityPolicy: {

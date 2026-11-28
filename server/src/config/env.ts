@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+/** Express "trust proxy" value: hop count, boolean, or comma-separated IPs/subnets. */
+const TrustProxy = z
+  .string()
+  .default("1")
+  .transform((v): boolean | number | string => {
+    if (v === "true") return true;
+    if (v === "false") return false;
+    if (/^\d+$/.test(v)) return Number(v);
+    return v;
+  });
+
 const Env = z.object({
   DATABASE_URL: z.string().min(1),
   PORT: z.coerce.number().int().default(3000),
@@ -12,6 +23,7 @@ const Env = z.object({
   SSE_KEEPALIVE_MS: z.coerce.number().int().positive().default(25_000),
   TIMEZONE: z.string().default("Asia/Kuala_Lumpur"),
   WEB_DIST_DIR: z.string().min(1).optional(),
+  TRUST_PROXY: TrustProxy,
 });
 
 export type Env = z.infer<typeof Env>;

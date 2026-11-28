@@ -9,7 +9,7 @@
     "web"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9"
   },
   "scripts": {
     "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
