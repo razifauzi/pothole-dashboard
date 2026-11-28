@@ -15,7 +15,7 @@ plan disagree, the code is treated as correct. The target design lives in
 | **[IN REVIEW]** | Built on a feature branch and waiting for review or merge |
 | **[IN PROGRESS]** | Being built on a feature branch, partly committed |
 | **[PLANNED]** | A plan exists but no code yet |
-| **[REFERENCE]** | Illustrative design that someone else still has to confirm (device hardware) |
+| **[REFERENCE]** | Design based on the real ESP-Mosaico V1.2 board; items marked "design choice / to verify" still need hardware-team sign-off |
 
 ## Documents
 
@@ -34,7 +34,7 @@ Related documents: [firmware integration guide](../firmware-integration-guide.md
 
 ## System summary
 
-ESP Mosaico devices (ESP32-based) ride on vehicles. When the accelerometer registers a pothole impact, the device takes
+ESP-Mosaico V1.2 devices (Espressif ESP32-S31 board with a camera module and an external GNSS receiver) ride on vehicles. When the accelerometer registers a pothole impact, the device takes
 a photo and records its GPS fix, speed, heading and any measurements. It then sends one multipart HTTPS report to a
 Node 22+/Express 5 + Prisma 6 backend that stores data in PostgreSQL 18 + PostGIS 3.6. The backend:
 
@@ -54,7 +54,7 @@ Dokploy, with Traefik providing TLS behind Cloudflare.
 ```mermaid
 flowchart LR
     subgraph Field["Field"]
-        DEV["ESP Mosaico device<br/>(ESP32 + camera + GNSS + IMU)<br/>on vehicles"]
+        DEV["ESP-Mosaico V1.2 device<br/>(ESP32-S31 + camera module<br/>+ BMI270 IMU + external GNSS)<br/>on vehicles"]
         SIM["Device simulator<br/>@pothole/simulator (dev/demo)"]
     end
 
@@ -96,7 +96,7 @@ flowchart LR
 | Device registration CLI | `server/scripts/create-device.ts` | `main` | **[DONE]** | `npm run device:create -w @pothole/server -- --name "Car 1"` |
 | Device simulator | `simulator/` | `main` | **[DONE]** | Plan 4 |
 | Firmware integration guide | `docs/firmware-integration-guide.md` | `main` | **[DONE]** | Contract for the firmware team |
-| ESP Mosaico firmware | not in repo | — | **[REFERENCE]** | Out of scope in the spec. See [02](02-esp-mosaico-device.md) |
+| ESP Mosaico firmware | not in repo | — | **[REFERENCE]** | Out of scope in the spec. Architecture for the ESP-Mosaico V1.2 board (ESP32-S31) in [02](02-esp-mosaico-device.md) |
 | Shared portal contract (Zod) | `shared/src/portal-api.ts` | `feat/web-portal`, `feat/portal-api` | **[IN REVIEW]** | Same content on both branches (line endings differ) |
 | Web portal (foundation + screens) | `web/` | `feat/web-portal` (worktree `agora-wt-web`) | **[IN REVIEW]** | Plans 5a/5b. Runs against MSW mocks. Some changes still uncommitted |
 | Portal API | `server/src/{auth,portal,events}`, `server/src/http/routes/{auth,potholes}.ts` | `feat/portal-api` (worktree `agora-wt-api`) | **[IN PROGRESS]** | Plan 3. Committed: auth, users service, list, detail, audit, transitions. Notes/photos test exists but is uncommitted. Not started: stats, devices, zones, users admin, SSE route, SPA serving |

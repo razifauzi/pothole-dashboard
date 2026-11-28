@@ -87,7 +87,7 @@ Extra parts or fields are rejected (`400`).
 | `gps.accuracyM` | no | ≥ 0 | GPS horizontal accuracy (HDOP-derived). Reports worse than **25 m** are never merged with other reports |
 | `gps.headingDeg` | no | 0 ≤ x < 360 | Direction of travel; used to tell opposite lanes apart |
 | `gps.speedKmh` | no | ≥ 0 | Vehicle speed; **important** — the server normalises g-force by speed |
-| `accel.peakG` | no | ≥ 0 | Peak acceleration of the impact (g) |
+| `accel.peakG` | no | ≥ 0 | Peak impact acceleration in g **with gravity removed** (high-pass filtered magnitude, ≈ 0 when driving smoothly). Severity thresholds assume this: < 1.5 LOW, < 2.5 MEDIUM, < 3.5 HIGH, ≥ 3.5 CRITICAL at 30 km/h |
 | `accel.axis` | no | `X`, `Y`, `Z` | Axis of the peak |
 | `measurement.lengthCm` / `widthCm` / `depthCm` | no | > 0 | Server computes area = length × width |
 | `measurement.method` | no | `ULTRASONIC`, `TOF`, `VISION`, `ACCEL_ESTIMATE`, `MANUAL` | How the size was measured |
@@ -165,6 +165,8 @@ The domain is served through Cloudflare with a public certificate.
 ---
 
 ## 9. Reference implementation (Arduino-ESP32, ESP32-CAM with PSRAM)
+
+> **Using ESP-Mosaico V1.2 (ESP32-S31)?** The upload protocol below is identical, but the hardware differs: no microSD (queue on the onboard 128 MB NAND), the camera module outputs UYVY frames that must be JPEG-encoded before upload, and GPS is an external module on header H1 UART0. See `docs/architecture/02-esp-mosaico-device.md`.
 
 > Starting point — not compiled against your exact board. Adapt pins/camera config and add your SD-card queue.
 

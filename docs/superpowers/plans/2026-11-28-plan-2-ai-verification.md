@@ -48,7 +48,7 @@ server/
   package.json                    + openai, @anthropic-ai/sdk deps, ai:try script — MODIFY
   .env.example                    + AI_* vars — MODIFY
   prisma/schema.prisma            + AiStatus/DamageType/PhotoQuality enums, AiAnalysis model — MODIFY
-  prisma/migrations/20261128010000_ai_analysis/migration.sql — NEW (generated)
+  prisma/migrations/20261128020000_ai_analysis/migration.sql — NEW (generated)
   scripts/ai-try.ts               manual one-shot analyzer run (prints result + tokens) — NEW
   src/index.ts                    build analyzer, start/stop worker — MODIFY
   src/config/env.ts               + AI_PROVIDER, AI_MODEL, AI_API_KEY, AI_TIMEOUT_MS, AI_REASONING_EFFORT — MODIFY
@@ -334,7 +334,7 @@ git commit -m "feat(server): add AI provider configuration"
 
 **Files:**
 - Modify: `server/prisma/schema.prisma`, `server/test/helpers/db.ts`, `server/test/integration/schema.test.ts`
-- Create: `server/prisma/migrations/20261128010000_ai_analysis/migration.sql` (generated)
+- Create: `server/prisma/migrations/20261128020000_ai_analysis/migration.sql` (generated)
 
 **Migration approach (decided):** generate the SQL with `prisma migrate diff --from-schema-datamodel <committed schema> --to-schema-datamodel <new schema> --script`. This is schema-to-schema, needs no database or shadow DB, so it can never emit statements for PostGIS-owned objects (`spatial_ref_sys`, extension functions) — the same reason Plan 1 used `migrate diff`. (`prisma migrate dev` is not used: it refuses to run in non-interactive shells such as agent sessions.) We then apply it with `migrate deploy` and run a drift check against the live dev DB.
 
@@ -452,13 +452,13 @@ Run (Git Bash; the old schema comes from the last commit, written outside the re
 ```bash
 cd server
 git show HEAD:server/prisma/schema.prisma > /tmp/schema-before.prisma
-mkdir -p prisma/migrations/20261128010000_ai_analysis
+mkdir -p prisma/migrations/20261128020000_ai_analysis
 npx prisma migrate diff \
   --from-schema-datamodel /tmp/schema-before.prisma \
   --to-schema-datamodel prisma/schema.prisma \
-  --script > prisma/migrations/20261128010000_ai_analysis/migration.sql
+  --script > prisma/migrations/20261128020000_ai_analysis/migration.sql
 rm /tmp/schema-before.prisma
-cat prisma/migrations/20261128010000_ai_analysis/migration.sql
+cat prisma/migrations/20261128020000_ai_analysis/migration.sql
 cd ..
 ```
 Expected: the SQL contains exactly these statements (column order may differ):
@@ -470,7 +470,7 @@ Expected: the SQL contains exactly these statements (column order may differ):
 
 Then verify nothing destructive slipped in:
 ```bash
-grep -n -i -E "DROP|spatial_ref_sys|EXTENSION" server/prisma/migrations/20261128010000_ai_analysis/migration.sql
+grep -n -i -E "DROP|spatial_ref_sys|EXTENSION" server/prisma/migrations/20261128020000_ai_analysis/migration.sql
 ```
 Expected: no output. If anything prints, delete those statements from `migration.sql` before continuing.
 
@@ -481,7 +481,7 @@ Run:
 npm run postinstall -w @pothole/server
 npm run db:migrate -w @pothole/server
 ```
-Expected: `✔ Generated Prisma Client`, then `Applying migration 20261128010000_ai_analysis` and `All migrations have been successfully applied.`
+Expected: `✔ Generated Prisma Client`, then `Applying migration 20261128020000_ai_analysis` and `All migrations have been successfully applied.`
 
 - [ ] **Step 7: Drift check against the live dev DB (must be clean)**
 
@@ -512,12 +512,12 @@ export async function resetDb() {
 - [ ] **Step 9: Run all server tests**
 
 Run: `npm test -w @pothole/server`
-Expected: global setup applies `20261128010000_ai_analysis` to `pothole_test`; all tests PASS including the new schema test.
+Expected: global setup applies `20261128020000_ai_analysis` to `pothole_test`; all tests PASS including the new schema test.
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add server/prisma/schema.prisma server/prisma/migrations/20261128010000_ai_analysis server/test/helpers/db.ts server/test/integration/schema.test.ts
+git add server/prisma/schema.prisma server/prisma/migrations/20261128020000_ai_analysis server/test/helpers/db.ts server/test/integration/schema.test.ts
 git commit -m "feat(server): add AiAnalysis model and migration"
 ```
 
