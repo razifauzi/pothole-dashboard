@@ -32,3 +32,15 @@ Key rules for firmware:
 - Generate a UUID `clientReportId` per report and **reuse it on every retry**.
 - 201/200 = done. 400/413 = drop. 429 = wait `Retry-After`. 5xx/network = keep queued and retry with backoff.
 - Queue reports offline and send them in order once WiFi returns; send `capturedAt` (NTP time) if available.
+
+## Deployment
+Production runs on Dokploy from `main`: one Docker image (`Dockerfile`) started by `docker-compose.yml`, served at
+https://agora-hack.razifauzi.com. Full runbook (database options, environment, domain/Cloudflare, devices,
+smoke test, backups, rollback): `docs/deploy/dokploy.md`. Variables: `.env.production.example` (placeholders only).
+
+Local check of the production image (host port 3100):
+```bash
+docker compose -p pothole-local -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
+curl -s localhost:3100/api/health
+```
+(Needs a root `.env` with `COMPOSE_PROFILES=bundled`, `POSTGRES_PASSWORD` and a matching `DATABASE_URL` pointing at `pothole-db`; see Plan 6 Task 4.)
