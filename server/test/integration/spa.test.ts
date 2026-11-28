@@ -40,10 +40,10 @@ describe("SPA serving", () => {
     expect((await request(app).post("/potholes")).status).toBe(404);
   });
 
-  it("allows OSM tiles and blob previews in the content security policy", async () => {
+  it("allows CARTO map tiles and blob previews in the content security policy", async () => {
     const { app } = await makeApp({ webDistDir: await webDist() });
     const res = await request(app).get("/");
-    expect(res.headers["content-security-policy"]).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org");
+    expect(res.headers["content-security-policy"]).toContain("img-src 'self' data: blob: https://*.basemaps.cartocdn.com");
   });
 
   it("serves no SPA when WEB_DIST_DIR is unset", async () => {

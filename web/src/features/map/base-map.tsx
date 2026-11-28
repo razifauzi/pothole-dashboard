@@ -14,13 +14,19 @@ export interface BaseMapProps {
   children?: ReactNode;
 }
 
-/** OpenStreetMap base layer. `z-0` keeps Leaflet's panes below sheets and dialogs. */
+/**
+ * CARTO Voyager base layer (OpenStreetMap data, no API key). Used instead of tile.openstreetmap.org,
+ * whose usage policy blocks many deployed sites ("Access blocked" tiles).
+ * `z-0` keeps Leaflet's panes below sheets and dialogs.
+ */
 export function BaseMap({ center = KL_CENTER, zoom = 12, className, children }: BaseMapProps) {
   return (
     <MapContainer center={center} zoom={zoom} scrollWheelZoom className={cn("z-0 h-full w-full", className)}>
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+        subdomains="abcd"
+        maxZoom={20}
       />
       {children}
     </MapContainer>

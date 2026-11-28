@@ -50,8 +50,8 @@ export function createApp(deps: AppDeps) {
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
       contentSecurityPolicy: {
         directives: {
-          // OSM map tiles (Plan 5b) and blob: previews of photos picked for upload.
-          "img-src": ["'self'", "data:", "blob:", "https://tile.openstreetmap.org"],
+          // CARTO basemap tiles (OSM data) and blob: previews of photos picked for upload.
+          "img-src": ["'self'", "data:", "blob:", "https://*.basemaps.cartocdn.com"],
         },
       },
     }),
