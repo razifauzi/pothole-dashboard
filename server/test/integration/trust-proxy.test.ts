@@ -1,10 +1,9 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../src/http/app";
-import { prisma } from "../helpers/db";
+import { makeApp } from "../helpers/app";
 
 async function ipSeenBy(trustProxy?: boolean | number | string): Promise<string> {
-  const app = createApp({ prisma, photoDir: "unused", deviceRateLimitPerMin: 60, trustProxy });
+  const { app } = await makeApp({ trustProxy });
   app.get("/__ip", (req, res) => {
     res.json({ ip: req.ip });
   });

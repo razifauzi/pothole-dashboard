@@ -14,6 +14,7 @@ export interface MakeAppOptions {
   sseKeepaliveMs?: number;
   cookieSecure?: boolean;
   webDistDir?: string;
+  trustProxy?: boolean | number | string;
 }
 
 export async function makeApp(opts: MakeAppOptions = {}) {
@@ -30,6 +31,7 @@ export async function makeApp(opts: MakeAppOptions = {}) {
     timezone: "Asia/Kuala_Lumpur",
     events,
     webDistDir: opts.webDistDir,
+    trustProxy: opts.trustProxy,
   });
   return { app, photoDir, events };
 }

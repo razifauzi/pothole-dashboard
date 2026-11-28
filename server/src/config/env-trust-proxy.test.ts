@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "./env";
 
-const base = { DATABASE_URL: "postgresql://u:p@localhost:5432/db" };
+const base = {
+  DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+  JWT_SECRET: "test-secret-test-secret-test-secret-0123",
+};
 
 describe("loadEnv TRUST_PROXY", () => {
   it("defaults to one trusted hop", () => {
