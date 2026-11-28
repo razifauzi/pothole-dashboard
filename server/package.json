@@ -11,9 +11,11 @@
     "device:create": "tsx --env-file-if-exists=.env scripts/create-device.ts",
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "ai:try": "tsx --env-file=.env scripts/ai-try.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@pothole/shared": "*",
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
