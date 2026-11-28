@@ -3,6 +3,8 @@ import { HomeRedirect, RequireAuth, RequireRole } from "@/auth/guards";
 import { LoginPage } from "@/auth/login-page";
 import { AppShell } from "./app-shell";
 import { NotFoundPage } from "./not-found-page";
+import { JobDetailPage } from "@/features/crew/job-detail-page";
+import { MyJobsPage } from "@/features/crew/my-jobs-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { MapPage } from "@/features/map/map-page";
 import { PotholeDetailPage } from "@/features/potholes/pothole-detail-page";
@@ -23,7 +25,10 @@ export const adminRoutes: RouteObject[] = [
 ];
 
 /** CREW screens (Plan 5b appends here). */
-export const crewRoutes: RouteObject[] = [];
+export const crewRoutes: RouteObject[] = [
+  { path: "jobs", Component: MyJobsPage },
+  { path: "jobs/:id", Component: JobDetailPage },
+];
 
 export const routes: RouteObject[] = [
   { path: "/login", Component: LoginPage },
