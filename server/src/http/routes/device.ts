@@ -41,7 +41,7 @@ export function deviceRouter(deps: AppDeps): Router {
     const data = parseReportData(req.body?.data);
     if (!req.file) throw validationError({ photo: "Photo is required" });
 
-    const result = await ingestReport(deps.prisma, deps.photoDir, device.id, data, req.file.buffer);
+    const result = await ingestReport(deps.prisma, deps.photoDir, device.id, data, req.file.buffer, deps.ai);
 
     await deps.prisma.device.update({
       where: { id: device.id },

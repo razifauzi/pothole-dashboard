@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { DeviceReportData } from "@pothole/shared";
+import { enqueueIfSampled, type AiTarget } from "../ai/sampling";
 import { grouping } from "../config/scoring";
 import { computeSeverity } from "../domain/severity";
 import { logger } from "../lib/logger";
@@ -55,6 +56,7 @@ export async function ingestReport(
   deviceId: string,
   data: DeviceReportData,
   photo: Buffer,
+  ai: AiTarget,
 ): Promise<IngestResult> {
   const existing = await findExisting(prisma, deviceId, data.clientReportId);
   if (existing) return existing;
@@ -63,7 +65,16 @@ export async function ingestReport(
   const input = toReportInput(deviceId, data, stored);
 
   try {
-    const placed = await prisma.$transaction((tx) => placeReport(tx, input), { maxWait: 10_000, timeout: 15_000 });
+    const placed = await prisma.$transaction(
+      async (tx) => {
+        const result = await placeReport(tx, input);
+        if (result.potholeId) {
+          await enqueueIfSampled(tx, { reportId: result.reportId, potholeId: result.potholeId }, ai);
+        }
+        return result;
+      },
+      { maxWait: 10_000, timeout: 15_000 },
+    );
     return { ...placed, duplicate: false };
   } catch (err) {
     try {

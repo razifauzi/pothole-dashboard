@@ -17,6 +17,8 @@ export interface MakeAppOptions {
   trustProxy?: boolean | number | string;
 }
 
+export const TEST_AI = { provider: "test", model: "test-model" };
+
 export async function makeApp(opts: MakeAppOptions = {}) {
   const photoDir = await mkdtemp(join(tmpdir(), "pothole-photos-"));
   const events = new EventBus();
@@ -32,6 +34,7 @@ export async function makeApp(opts: MakeAppOptions = {}) {
     events,
     webDistDir: opts.webDistDir,
     trustProxy: opts.trustProxy,
+    ai: TEST_AI,
   });
   return { app, photoDir, events };
 }

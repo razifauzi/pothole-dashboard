@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
+import type { AiTarget } from "../ai/sampling";
 import type { EventBus } from "../events/bus";
 import { errorHandler } from "./error-handler";
 import { authRouter } from "./routes/auth";
@@ -36,6 +37,8 @@ export interface AppDeps {
   webDistDir?: string;
   /** Express "trust proxy" setting; defaults to 1 hop (Traefik). */
   trustProxy?: boolean | number | string;
+  /** Provider/model recorded on queued AI analyses. */
+  ai: AiTarget;
 }
 
 export function createApp(deps: AppDeps) {
