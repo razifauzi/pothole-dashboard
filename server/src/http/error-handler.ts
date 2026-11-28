@@ -17,7 +17,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
       res.status(413).json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Photo exceeds 2 MB" } });
       return;
     }
-    res.status(400).json({ error: { code: "VALIDATION_ERROR", message: err.message } });
+    res.status(400).json({
+      error: { code: "VALIDATION_ERROR", message: err.message, fields: { [err.field ?? "photo"]: err.message } },
+    });
     return;
   }
   if (err?.type === "entity.parse.failed") {

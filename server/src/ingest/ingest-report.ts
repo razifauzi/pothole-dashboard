@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import type { DeviceReportData } from "@pothole/shared";
 import { grouping } from "../config/scoring";
 import { computeSeverity } from "../domain/severity";
+import { logger } from "../lib/logger";
 import { deletePhoto, savePhoto, type StoredPhoto } from "../storage/photos";
 import { placeReport, type ReportInput } from "./grouping";
 
@@ -65,7 +66,11 @@ export async function ingestReport(
     const placed = await prisma.$transaction((tx) => placeReport(tx, input), { maxWait: 10_000, timeout: 15_000 });
     return { ...placed, duplicate: false };
   } catch (err) {
-    await deletePhoto(photoDir, stored);
+    try {
+      await deletePhoto(photoDir, stored);
+    } catch (cleanupErr) {
+      logger.warn({ err: cleanupErr, photoPath: stored.photoPath }, "failed to delete photo after ingest error");
+    }
     // Two identical retries raced past findExisting: the loser returns the winner's result.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       const raced = await findExisting(prisma, deviceId, data.clientReportId);

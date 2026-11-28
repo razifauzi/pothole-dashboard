@@ -60,6 +60,15 @@ describe("POST /api/v1/device/reports ingestion", () => {
     expect(Math.abs(report.capturedAt.getTime() - report.receivedAt.getTime())).toBeLessThan(5_000);
   });
 
+  it("flags lowConfidenceLocation when GPS accuracy is worse than 25 m", async () => {
+    const { app } = await makeApp();
+    const { key } = await createTestDevice();
+    const res = await postReport(app, key, reportData({ gps: { accuracyM: 30 } }));
+    expect(res.status).toBe(201);
+    const report = await prisma.report.findUniqueOrThrow({ where: { id: res.body.reportId } });
+    expect(report.lowConfidenceLocation).toBe(true);
+  });
+
   it("returns 200 with the same ids for a duplicate clientReportId and stores nothing new", async () => {
     const { app, photoDir } = await makeApp();
     const { key } = await createTestDevice();

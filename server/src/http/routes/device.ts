@@ -34,7 +34,7 @@ export function deviceRouter(deps: AppDeps): Router {
       res.status(429).json({ error: { code: "RATE_LIMITED", message: "Too many requests" } });
     },
   });
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 64 * 1024 } });
 
   router.post("/reports", auth, limiter, upload.single("photo"), async (req, res) => {
     const device = res.locals.device as Device;
