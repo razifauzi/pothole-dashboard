@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "device:create": "tsx --env-file=.env scripts/create-device.ts",
+    "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy"
   },
