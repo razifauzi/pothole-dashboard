@@ -1,14 +1,37 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EventBus } from "../../src/events/bus";
 import { createApp } from "../../src/http/app";
 import { generateDeviceKey, hashDeviceKey } from "../../src/lib/device-key";
 import { prisma } from "./db";
 
-export async function makeApp(opts: { deviceRateLimitPerMin?: number } = {}) {
+export const TEST_JWT_SECRET = "test-secret-test-secret-test-secret-0123";
+
+export interface MakeAppOptions {
+  deviceRateLimitPerMin?: number;
+  loginRateLimitPerMin?: number;
+  sseKeepaliveMs?: number;
+  cookieSecure?: boolean;
+  webDistDir?: string;
+}
+
+export async function makeApp(opts: MakeAppOptions = {}) {
   const photoDir = await mkdtemp(join(tmpdir(), "pothole-photos-"));
-  const app = createApp({ prisma, photoDir, deviceRateLimitPerMin: opts.deviceRateLimitPerMin ?? 10_000 });
-  return { app, photoDir };
+  const events = new EventBus();
+  const app = createApp({
+    prisma,
+    photoDir,
+    deviceRateLimitPerMin: opts.deviceRateLimitPerMin ?? 10_000,
+    jwtSecret: TEST_JWT_SECRET,
+    cookieSecure: opts.cookieSecure ?? false,
+    loginRateLimitPerMin: opts.loginRateLimitPerMin ?? 10_000,
+    sseKeepaliveMs: opts.sseKeepaliveMs ?? 25_000,
+    timezone: "Asia/Kuala_Lumpur",
+    events,
+    webDistDir: opts.webDistDir,
+  });
+  return { app, photoDir, events };
 }
 
 export async function createTestDevice(overrides: { active?: boolean; name?: string } = {}) {
