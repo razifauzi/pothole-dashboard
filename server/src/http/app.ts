@@ -1,0 +1,25 @@
+import type { PrismaClient } from "@prisma/client";
+import express from "express";
+import helmet from "helmet";
+import { errorHandler } from "./error-handler";
+import { healthRouter } from "./routes/health";
+
+export interface AppDeps {
+  prisma: PrismaClient;
+  photoDir: string;
+  deviceRateLimitPerMin: number;
+}
+
+export function createApp(deps: AppDeps) {
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(helmet());
+
+  app.use("/api", healthRouter(deps));
+
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
+  });
+  app.use(errorHandler);
+  return app;
+}
