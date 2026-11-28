@@ -32,3 +32,21 @@ Key rules for firmware:
 - Generate a UUID `clientReportId` per report and **reuse it on every retry**.
 - 201/200 = done. 400/413 = drop. 429 = wait `Retry-After`. 5xx/network = keep queued and retry with backoff.
 - Queue reports offline and send them in order once WiFi returns; send `capturedAt` (NTP time) if available.
+
+## Portal API
+Contract: `shared/src/portal-api.ts` (Zod schemas shared with the web app). Overview: spec section 6.
+
+Extra settings in `server/.env` (see `server/.env.example`; never commit or print the real file):
+- `JWT_SECRET` — required, at least 32 random characters.
+- `COOKIE_SECURE` — default `true`; set `false` only for local plain-http development.
+- `LOGIN_RATE_LIMIT_PER_MIN` (5), `SSE_KEEPALIVE_MS` (25000; keep well under Cloudflare's ~100 s idle timeout), `TIMEZONE` (`Asia/Kuala_Lumpur`).
+- `WEB_DIST_DIR` — directory of the built web app; when it contains `index.html`, the server also serves the SPA (otherwise non-API routes answer 404).
+
+Create the first admin (password is prompted, piped or read from `NEW_USER_PASSWORD`; it is never echoed):
+```bash
+# PowerShell / Windows Terminal (hidden prompt)
+npm run user:create -w @pothole/server -- --email admin@example.my --name "Admin" --role ADMIN
+# Git Bash
+read -rs PW && printf '%s\n' "$PW" | npm run user:create -w @pothole/server -- --email admin@example.my --name "Admin" --role ADMIN; unset PW
+```
+In a container, run `npm run user:create -- --email … --name … --role ADMIN` from the server directory (it reads the container environment; `.env` is optional).
