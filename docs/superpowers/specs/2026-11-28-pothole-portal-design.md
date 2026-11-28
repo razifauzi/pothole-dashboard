@@ -96,7 +96,7 @@ All tables have `id` (uuid) and `createdAt`/`updatedAt` unless noted.
 ## 4. Core Rules
 
 ### 4.1 Severity (server-side)
-`severityScore = peakG × speedFactor(speedKmh)`, where `speedFactor = clamp(30 / max(speedKmh, 10), 0.5, 2.0)` (normalises to a 30 km/h reference). If `speedKmh` is missing, `speedFactor = 1`. If `peakG` is missing, score = 0 and level derives from AI visual severity once available, else `LOW`.
+`severityScore = peakG × speedFactor(speedKmh)`, where `speedFactor = clamp(30 / max(speedKmh, 1), 0.5, 2.0)` (normalises to a 30 km/h reference). If `speedKmh` is missing, `speedFactor = 1`. If `peakG` is missing, score = 0 and level derives from AI visual severity once available, else `LOW`.
 Levels (configurable in `server/src/config/scoring.ts`): `<1.5 LOW`, `<2.5 MEDIUM`, `<3.5 HIGH`, `≥3.5 CRITICAL`.
 
 ### 4.2 Grouping
@@ -110,7 +110,7 @@ On report ingest (non-suppressed):
 All thresholds live in config.
 
 ### 4.3 Priority score
-`priority = 40·sev + 20·log2(1+reportCount)/log2(11) + 15·min(areaCm2/2000,1) + 15·min(daysOpen/30,1) + 10·ai`
+`priority = 40·sev + 20·min(log2(1+reportCount)/log2(11), 1) + 15·min(areaCm2/2000,1) + 15·min(daysOpen/30,1) + 10·ai`
 where `sev` = LOW 0.25 / MEDIUM 0.5 / HIGH 0.75 / CRITICAL 1.0; `ai` = CONFIRMED 1, PENDING/NEEDS_REVIEW/UNAVAILABLE 0.5, SUSPECTED_FALSE 0. Range 0–100. Recomputed on report add, AI result, and nightly (for age). Weights in config.
 
 ### 4.4 AI verdict aggregation (per pothole)
@@ -163,7 +163,7 @@ Responses:
 | Code | Meaning | Device action |
 |---|---|---|
 | 201 | `{ reportId, potholeId, isNewPothole }` | done |
-| 200 | duplicate `clientReportId`, same body | done |
+| 200 | duplicate `clientReportId`; same `reportId`/`potholeId`, `isNewPothole: false` | done |
 | 400 | `VALIDATION_ERROR` with `fields` | drop |
 | 401 | bad/inactive key | stop, alert |
 | 413 | photo too large | drop / re-capture smaller |
