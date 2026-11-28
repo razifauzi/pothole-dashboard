@@ -46,6 +46,8 @@ export function createApp(deps: AppDeps) {
   app.set("trust proxy", deps.trustProxy ?? 1);
   app.use(
     helmet({
+      // OSM tile servers block requests without a Referer ("Access blocked" tiles); send the origin only.
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
       contentSecurityPolicy: {
         directives: {
           // OSM map tiles (Plan 5b) and blob: previews of photos picked for upload.
