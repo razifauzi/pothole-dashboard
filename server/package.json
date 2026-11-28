@@ -12,9 +12,11 @@
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "ai:try": "tsx --env-file=.env scripts/ai-try.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@pothole/shared": "*",
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
@@ -24,6 +26,7 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
+    "openai": "^7.65.0",
     "pino": "^10.4.0",
     "prisma": "^6.19.3",
     "sharp": "^0.35.5",

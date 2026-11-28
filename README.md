@@ -23,6 +23,32 @@ npm test -w @pothole/server           # server only
 npm run typecheck
 ```
 
+## AI photo verification
+A background worker checks sampled report photos with a vision model and sets each pothole's
+`aiVerdict` (`CONFIRMED`, `SUSPECTED_FALSE`, `NEEDS_REVIEW`, `UNAVAILABLE`, `PENDING`), which feeds the
+priority score. AI never changes a ticket's status. Ingestion never waits for AI.
+
+Configure in `server/.env`:
+| Variable | Default | Notes |
+|---|---|---|
+| `AI_PROVIDER` | `none` | `openai` (deployment), `anthropic`, or `none` (no calls; verdict becomes `UNAVAILABLE`) |
+| `AI_MODEL` | provider default | `gpt-5.4-nano` (openai), `claude-haiku-5-5` (anthropic) |
+| `AI_API_KEY` | — | required unless `AI_PROVIDER=none` |
+| `AI_TIMEOUT_MS` | `30000` | per request |
+| `AI_REASONING_EFFORT` | `none` | OpenAI only; use `minimal` for older gpt-5 models |
+
+Cost controls: photos are downscaled to ≤512 px and sent at low detail, reasoning is off/minimal,
+output is a short JSON object, and only the first report of a pothole, every 5th report, and the
+next report after a poor photo are analysed. Failed calls retry after 1 and 5 minutes, then give up.
+
+Try the configured model on one photo (prints result + token usage):
+```bash
+npm run ai:try -w @pothole/server -- /absolute/path/to/photo.jpg
+```
+
+**Privacy:** report photos (re-encoded, EXIF/GPS stripped) are sent to the configured AI provider.
+With OpenAI, requests use `store: false`.
+
 ## Device API (for firmware)
 `POST /api/v1/device/reports` — multipart with `photo` (JPEG/PNG ≤ 2 MB) and `data` (JSON), header `X-Device-Key`.
 `POST /api/v1/device/heartbeat` — JSON `{ firmwareVersion?, batteryPct?, queuedReports? }`.
